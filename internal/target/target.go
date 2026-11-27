@@ -46,6 +46,18 @@ func Resolve(ctx context.Context, cfg Config) (Info, error) {
 	}
 }
 
+func validateCgroupPath(cg string) error {
+	if !filepath.IsAbs(cg) || cg == "/" || filepath.Clean(cg) != cg {
+		return errors.New("path must be absolute and clean")
+	}
+	for _, part := range strings.Split(strings.TrimPrefix(cg, "/"), "/") {
+		if part == "" || part == "." || part == ".." {
+			return errors.New("path contains an invalid component")
+		}
+	}
+	return nil
+}
+
 func resolveCgroupV2(ctx context.Context, unit string) (Info, error) {
 	if strings.TrimSpace(unit) == "" {
 		return Info{}, errors.New("cgroupv2 mode requires a systemd unit name")
@@ -64,8 +76,8 @@ func resolveCgroupV2(ctx context.Context, unit string) (Info, error) {
 	if cg == "" || cg == "/" {
 		return Info{}, fmt.Errorf("systemd unit %q has no active ControlGroup; start the service first", unit)
 	}
-	if !filepath.IsAbs(cg) || strings.Contains(cg, "..") {
-		return Info{}, fmt.Errorf("systemd returned an invalid ControlGroup path %q", cg)
+	if err := validateCgroupPath(cg); err != nil {
+		return Info{}, fmt.Errorf("systemd returned an invalid ControlGroup path %q: %w", cg, err)
 	}
 
 	full := filepath.Join("/sys/fs/cgroup", filepath.Clean(cg))
