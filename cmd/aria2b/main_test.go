@@ -15,6 +15,24 @@ import (
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
 
+func TestResolveTargetForOperationSkipsReadOnlyMonitorTarget(t *testing.T) {
+	invalidTarget := target.Config{Mode: target.Mode("invalid")}
+	info, err := resolveTargetForOperation(context.Background(), invalidTarget, true, false)
+	if err != nil {
+		t.Fatalf("read-only monitoring should not resolve a traffic target: %v", err)
+	}
+	if info != (target.Info{}) {
+		t.Fatalf("read-only monitoring should return an empty target, got %+v", info)
+	}
+
+	if _, err := resolveTargetForOperation(context.Background(), invalidTarget, true, true); err == nil {
+		t.Fatal("automatic blocking must resolve and validate its traffic target")
+	}
+	if _, err := resolveTargetForOperation(context.Background(), invalidTarget, false, false); err == nil {
+		t.Fatal("non-monitor operations must resolve and validate their traffic target")
+	}
+}
+
 func TestNftConfigForTargetUID(t *testing.T) {
 	cfg, err := nftConfigForTarget(target.Info{Mode: target.ModeUID, UID: 1001})
 	if err != nil {
