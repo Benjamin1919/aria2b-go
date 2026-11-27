@@ -1,18 +1,17 @@
 package main
 
 import (
-	"strings"
-	"testing"
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"testing"
 	"time"
 
 	"github.com/Benjamin1919/aria2b-go/internal/aria2rpc"
 	"github.com/Benjamin1919/aria2b-go/internal/monitor"
 	"github.com/Benjamin1919/aria2b-go/internal/nftables"
-
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
 
