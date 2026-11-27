@@ -146,4 +146,7 @@ sudo ./aria2b --unblock-ip 203.0.113.25
 ```
 
 The nftables table and sets must already exist. These commands modify timed set
-elements only; they do not install the base table.
+elements only; they do not install the base table. Repeating `--block-ip` for
+an address already in the set refreshes its TTL: the manager performs an
+idempotent add, delete, and re-add in one nftables transaction, so the address
+is not temporarily unblocked between commands.
