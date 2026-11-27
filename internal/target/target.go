@@ -40,6 +40,9 @@ func Resolve(ctx context.Context, cfg Config) (Info, error) {
 		if cfg.UID < 0 {
 			return Info{}, errors.New("uid mode requires --uid with a non-negative UID")
 		}
+		if uint64(cfg.UID) > uint64(^uint32(0)) {
+			return Info{}, errors.New("UID exceeds nftables' supported 32-bit range")
+		}
 		return Info{Mode: ModeUID, UID: cfg.UID}, nil
 	default:
 		return Info{}, fmt.Errorf("unsupported mode %q (choose cgroupv2 or uid)", cfg.Mode)
