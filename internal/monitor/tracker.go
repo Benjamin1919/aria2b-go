@@ -100,7 +100,7 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		download, downloadValid := parseRate(peer.DownloadSpeed)
 		if !state.lastSample.IsZero() && now.After(state.lastSample) {
 			elapsed := now.Sub(state.lastSample).Seconds()
-			state.estimatedUploaded = saturatingAdd(state.estimatedUploaded, estimatedBytes(state.lastUploadSpeed, elapsed))
+			state.estimatedUploaded = saturatingAdd(state.estimatedUploaded, estimatedBytesBetweenRates(state.lastUploadSpeed, upload, elapsed))
 		}
 		state.lastUploadSpeed = upload
 		state.lastSample = now
@@ -190,18 +190,30 @@ func (t *Tracker) PruneExcept(now time.Time, preserveGIDs map[string]struct{}) {
 	}
 }
 
-// estimatedBytes converts a sampled byte rate and elapsed seconds to bytes,
-// saturating rather than wrapping when input values are extreme.
-func estimatedBytes(rate uint64, elapsedSeconds float64) uint64 {
-	if rate == 0 || elapsedSeconds <= 0 {
+// estimatedBytesBetweenRates estimates transferred bytes using the trapezoidal
+// average of adjacent upload-speed samples. This avoids treating the previous
+// rate as constant throughout an interval when the observed rate has changed.
+func estimatedBytesBetweenRates(previous, current uint64, elapsedSeconds float64) uint64 {
+	averageRate := float64(previous)/2 + float64(current)/2
+	return estimatedBytesFromFloat(averageRate, elapsedSeconds)
+}
+
+func estimatedBytesFromFloat(rate, elapsedSeconds float64) uint64 {
+	if rate <= 0 || elapsedSeconds <= 0 {
 		return 0
 	}
 	max := ^uint64(0)
-	bytes := float64(rate) * elapsedSeconds
+	bytes := rate * elapsedSeconds
 	if bytes >= float64(max) {
 		return max
 	}
 	return uint64(bytes)
+}
+
+// estimatedBytes converts a sampled byte rate and elapsed seconds to bytes,
+// saturating rather than wrapping when input values are extreme.
+func estimatedBytes(rate uint64, elapsedSeconds float64) uint64 {
+	return estimatedBytesFromFloat(float64(rate), elapsedSeconds)
 }
 
 func saturatingAdd(a, b uint64) uint64 {
