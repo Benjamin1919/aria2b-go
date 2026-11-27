@@ -195,7 +195,7 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 		for _, download := range active {
 			peers, err := client.GetPeers(ctx, download.GID)
 			if err != nil {
-				fmt.Fprintf(os.Stderr, "aria2b: getPeers gid=%s: %v\\n", download.GID, err)
+				fmt.Fprintf(os.Stderr, "aria2b: getPeers gid=%s: %v\n", download.GID, err)
 				continue
 			}
 			for _, finding := range tracker.Observe(download.GID, peers, time.Now()) {
@@ -205,11 +205,11 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 				if block {
 					ip := net.ParseIP(finding.IP)
 					if ip == nil {
-						fmt.Fprintf(os.Stderr, "aria2b: invalid peer IP %q\\n", finding.IP)
+						fmt.Fprintf(os.Stderr, "aria2b: invalid peer IP %q\n", finding.IP)
 						continue
 					}
 					if err := manager.Block(ctx, ip, ttl); err != nil {
-						fmt.Fprintf(os.Stderr, "aria2b: block peer %s: %v\\n", finding.IP, err)
+						fmt.Fprintf(os.Stderr, "aria2b: block peer %s: %v\n", finding.IP, err)
 					}
 				}
 			}
