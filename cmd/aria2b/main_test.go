@@ -302,3 +302,27 @@ func TestRunMonitorDoesNotPruneWhenTellActiveFails(t *testing.T) {
 		t.Fatalf("tellActive failure must preserve peer history, got %#v", got)
 	}
 }
+
+func TestValidateRPCOperationFlags(t *testing.T) {
+	if err := validateRPCOperationFlags(true, false, false, false, false, false, false, false, false); err != nil {
+		t.Fatalf("standalone RPC inspection should be accepted: %v", err)
+	}
+	cases := []struct {
+		name string
+		args [9]bool
+	}{
+		{name: "RPC with preflight", args: [9]bool{true, false, true}},
+		{name: "RPC with nft output", args: [9]bool{true, false, false, true}},
+		{name: "RPC with manual block", args: [9]bool{true, false, false, false, false, true}},
+		{name: "RPC with monitor", args: [9]bool{true, false, false, false, false, false, false, true}},
+		{name: "both RPC operations", args: [9]bool{true, true}},
+		{name: "block without monitor", args: [9]bool{false, false, false, false, false, false, false, false, true}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := validateRPCOperationFlags(tc.args[0], tc.args[1], tc.args[2], tc.args[3], tc.args[4], tc.args[5], tc.args[6], tc.args[7], tc.args[8]); err == nil {
+				t.Fatal("expected conflicting operation flags to be rejected")
+			}
+		})
+	}
+}
