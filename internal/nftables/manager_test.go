@@ -29,7 +29,7 @@ func TestManagerBlockIPv4AndRoundsTTLUp(t *testing.T) {
 	if fake.binary != "nft" {
 		t.Fatalf("binary = %q, want nft", fake.binary)
 	}
-	want := "add element inet aria2b blocked_ipv4 { 192.0.2.9 timeout 2s }\n"
+	want := "add element inet aria2b blocked_ipv4 { 192.0.2.9 }\ndelete element inet aria2b blocked_ipv4 { 192.0.2.9 }\nadd element inet aria2b blocked_ipv4 { 192.0.2.9 timeout 2s }\n"
 	if fake.input != want {
 		t.Fatalf("input = %q, want %q", fake.input, want)
 	}
@@ -41,7 +41,7 @@ func TestManagerBlockIPv6(t *testing.T) {
 	if err := m.Block(context.Background(), net.ParseIP("2001:db8::1"), time.Minute); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(fake.input, "blocked_ipv6 { 2001:db8::1 timeout 60s }") {
+	if !strings.Contains(fake.input, "add element inet aria2b blocked_ipv6 { 2001:db8::1 }\ndelete element inet aria2b blocked_ipv6 { 2001:db8::1 }\nadd element inet aria2b blocked_ipv6 { 2001:db8::1 timeout 60s }") {
 		t.Fatalf("unexpected nft input: %q", fake.input)
 	}
 }
