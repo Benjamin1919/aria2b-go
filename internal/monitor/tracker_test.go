@@ -80,3 +80,25 @@ func TestTrackerPrunesStalePeerWhenNoPeersObserved(t *testing.T) {
 		t.Fatalf("expected stale peer to be removed, got %d", len(tracker.peers))
 	}
 }
+
+func TestTrackerIgnoresInvalidPeerIP(t *testing.T) {
+	tracker := NewTracker(DefaultPolicy())
+	got := tracker.Observe("gid", []aria2rpc.Peer{{
+		PeerID: "-AB0001-abcdefgh", IP: "not-an-ip", UploadSpeed: "100000",
+	}}, time.Now())
+	if len(got) != 0 || len(tracker.peers) != 0 {
+		t.Fatalf("invalid peer IP should be ignored, findings=%#v peers=%d", got, len(tracker.peers))
+	}
+}
+
+func TestTrackerUploadEstimateSaturates(t *testing.T) {
+	tracker := NewTracker(Policy{MinEstimatedUpload: ^uint64(0), MinUploadSpeed: 1, NoDownloadSamples: 1, StaleAfter: time.Minute})
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.11", UploadSpeed: "18446744073709551615"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(10*time.Second))
+	state := tracker.peers["gid|"+peer.PeerID+"|"+peer.IP]
+	if state == nil || state.estimatedUploaded != ^uint64(0) {
+		t.Fatalf("expected saturated upload estimate, got %#v", state)
+	}
+}
