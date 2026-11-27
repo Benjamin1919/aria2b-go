@@ -8,7 +8,7 @@ import (
 )
 
 func TestTrackerReportsKnownMarkerOnce(t *testing.T) {
-	policy := Policy{ClientMarkers: []string{"XL"}, NoDownloadSamples: 2, StaleAfter: time.Minute}
+	policy := Policy{ClientMarkers: []string{"XL"}, MinEstimatedUpload: 1 << 60, MinUploadSpeed: 2000, NoDownloadSamples: 2, StaleAfter: time.Minute}
 	tracker := NewTracker(policy)
 	peer := aria2rpc.Peer{PeerID: "-XL0001-abcdefgh", IP: "192.0.2.4", UploadSpeed: "1000"}
 	now := time.Now()
