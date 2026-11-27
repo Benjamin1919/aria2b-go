@@ -33,6 +33,7 @@ type Finding struct {
 	PeerID           string `json:"peerId"`
 	Client           string `json:"client"`
 	IP               string `json:"ip"`
+	Port             string `json:"port"`
 	Reason           string `json:"reason"`
 	EstimatedUploaded uint64 `json:"estimatedUploaded"`
 	BlockEligible    bool   `json:"blockEligible"`
@@ -52,6 +53,7 @@ type peerKey struct {
 	gid    string
 	peerID string
 	ip     string
+	port   string
 }
 
 type Tracker struct {
@@ -82,7 +84,7 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		// Canonicalize textual aliases so one endpoint cannot accumulate
 		// multiple independent histories under equivalent IP spellings.
 		ip := parsedIP.String()
-		key := peerKey{gid: gid, peerID: peer.PeerID, ip: ip}
+		key := peerKey{gid: gid, peerID: peer.PeerID, ip: ip, port: peer.Port}
 		state := t.peers[key]
 		if state != nil && now.Sub(state.lastSeen) > t.policy.StaleAfter {
 			// A long observation gap invalidates the previous rate sample. Do not
@@ -127,7 +129,7 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 				state.blockReported = true
 			}
 			findings = append(findings, Finding{
-				GID: gid, PeerID: peer.PeerID, Client: client, IP: ip,
+				GID: gid, PeerID: peer.PeerID, Client: client, IP: ip, Port: peer.Port,
 				Reason: reason, EstimatedUploaded: state.estimatedUploaded,
 				BlockEligible: blockEligible,
 			})
@@ -144,7 +146,7 @@ func (t *Tracker) BlockFailed(f Finding) {
 	if t == nil || t.peers == nil || !f.BlockEligible {
 		return
 	}
-	key := peerKey{gid: f.GID, peerID: f.PeerID, ip: f.IP}
+	key := peerKey{gid: f.GID, peerID: f.PeerID, ip: f.IP, port: f.Port}
 	if state := t.peers[key]; state != nil {
 		state.reported = false
 		state.blockReported = false
