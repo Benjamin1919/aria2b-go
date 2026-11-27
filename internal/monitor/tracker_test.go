@@ -126,6 +126,45 @@ func TestTrackerPeerKeysDoNotCollideOnSeparators(t *testing.T) {
 	}
 }
 
+func TestTrackerDoesNotCountInvalidDownloadRateAsZero(t *testing.T) {
+	tracker := NewTracker(Policy{
+		MinEstimatedUpload: 1,
+		MinUploadSpeed: 10,
+		NoDownloadSamples: 2,
+		StaleAfter: time.Minute,
+	})
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.14", UploadSpeed: "20", DownloadSpeed: "0"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+
+	peer.DownloadSpeed = "not-a-number"
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second)); len(got) != 0 {
+		t.Fatalf("invalid download rate must not produce a finding, got %#v", got)
+	}
+	state := tracker.peers[peerKey{gid: "gid", peerID: peer.PeerID, ip: peer.IP}]
+	if state == nil || state.noDownloadCount != 0 {
+		t.Fatalf("invalid rate must reset the consecutive zero-download count, got %#v", state)
+	}
+}
+
+func TestTrackerResetsUploadEstimateAfterStaleGap(t *testing.T) {
+	tracker := NewTracker(Policy{
+		MinEstimatedUpload: 100,
+		MinUploadSpeed: 10,
+		NoDownloadSamples: 2,
+		StaleAfter: time.Minute,
+	})
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.15", UploadSpeed: "20", DownloadSpeed: "0"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(2*time.Minute))
+
+	state := tracker.peers[peerKey{gid: "gid", peerID: peer.PeerID, ip: peer.IP}]
+	if state == nil || state.estimatedUploaded != 0 || state.noDownloadCount != 1 {
+		t.Fatalf("stale gap should establish a fresh baseline, got %#v", state)
+	}
+}
+
 func TestTrackerIgnoresInvalidPeerIP(t *testing.T) {
 	tracker := NewTracker(DefaultPolicy())
 	got := tracker.Observe("gid", []aria2rpc.Peer{{
