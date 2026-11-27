@@ -35,6 +35,11 @@ func main() {
 		monitorMode = flag.Bool("monitor", false, "continuously scan aria2 peers every five seconds")
 		monitorBlock = flag.Bool("monitor-block", false, "automatically timed-block peers reported suspicious by --monitor")
 		monitorTTL = flag.Duration("monitor-block-ttl", 24*time.Hour, "block duration for peers flagged by --monitor")
+		monitorInterval = flag.Duration("monitor-interval", 5*time.Second, "peer scan interval")
+		monitorMinUpload = flag.Uint64("monitor-min-upload", 64<<20, "estimated uploaded bytes required for block eligibility")
+		monitorMinUploadSpeed = flag.Uint64("monitor-min-upload-speed", 16<<10, "minimum peer upload speed in bytes/s")
+		monitorNoDownloadSamples = flag.Int("monitor-no-download-samples", 3, "consecutive zero-download samples required")
+		monitorMarkers = flag.String("monitor-markers", "XL,XF", "comma-separated peer ID client markers to report")
 	)
 	flag.Parse()
 
@@ -86,7 +91,7 @@ func main() {
 		os.Exit(2)
 	}
 	if *monitorMode {
-		if *monitorBlock && *monitorTTL <= 0 {
+		if *monitorInterval <= 0 || *monitorNoDownloadSamples <= 0 || *monitorMinUpload == 0 || *monitorMinUploadSpeed == 0 {\n\t\t\tfmt.Fprintln(os.Stderr, "aria2b: monitor thresholds and interval must be positive")\n\t\t\tos.Exit(2)\n\t\t}\n\t\tif *monitorBlock && *monitorTTL <= 0 {
 			fmt.Fprintln(os.Stderr, "aria2b: --monitor-block-ttl must be positive")
 			os.Exit(2)
 		}
@@ -106,7 +111,12 @@ func main() {
 		manager := nftables.Manager{Config: nftables.DefaultConfig(level)}
 		runCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		if err := runMonitor(runCtx, rpcClient, monitor.NewTracker(monitor.DefaultPolicy()), manager, *monitorBlock, *monitorTTL); err != nil {
+		policy := monitor.DefaultPolicy()
+		policy.MinEstimatedUpload = *monitorMinUpload
+		policy.MinUploadSpeed = *monitorMinUploadSpeed
+		policy.NoDownloadSamples = *monitorNoDownloadSamples
+		policy.ClientMarkers = splitMarkers(*monitorMarkers)
+		if err := runMonitor(runCtx, rpcClient, monitor.NewTracker(policy), manager, *monitorBlock, *monitorTTL, *monitorInterval); err != nil {
 			fmt.Fprintln(os.Stderr, "aria2b:", err)
 			os.Exit(1)
 		}
@@ -191,7 +201,7 @@ func main() {
 	os.Exit(1)
 }
 
-func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.Tracker, manager nftables.Manager, block bool, ttl time.Duration) error {
+func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.Tracker, manager nftables.Manager, block bool, ttl, interval time.Duration) error {
 	encoder := json.NewEncoder(os.Stdout)
 	scan := func() error {
 		active, err := client.TellActive(ctx)
@@ -225,7 +235,7 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 	if err := scan(); err != nil && ctx.Err() == nil {
 		return err
 	}
-	ticker := time.NewTicker(5 * time.Second)
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
 		select {
@@ -237,4 +247,15 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 			}
 		}
 	}
+}
+
+func splitMarkers(value string) []string {
+	parts := strings.Split(value, ",")
+	markers := make([]string, 0, len(parts))
+	for _, part := range parts {
+		if marker := strings.TrimSpace(part); marker != "" {
+			markers = append(markers, marker)
+		}
+	}
+	return markers
 }
