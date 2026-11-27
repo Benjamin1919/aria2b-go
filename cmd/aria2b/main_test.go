@@ -118,17 +118,23 @@ func TestRunMonitorContinuesAfterIndividualPeerRequestFailure(t *testing.T) {
 
 func TestRunMonitorStopsWhenRPCRequestIsCanceled(t *testing.T) {
 	requestStarted := make(chan struct{})
+	releaseHandler := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		close(requestStarted)
-		<-r.Context().Done()
+		// Keep the handler blocked until the test releases it. This avoids
+		// depending on server-side request-context cancellation for cleanup.
+		<-releaseHandler
+		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
+	defer close(releaseHandler)
 
 	client, err := aria2rpc.New(aria2rpc.Config{URL: server.URL})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	done := make(chan error, 1)
 	go func() {
 		done <- runMonitor(ctx, client, monitor.NewTracker(monitor.DefaultPolicy()), nftables.Manager{}, false, time.Hour, time.Hour)
@@ -138,7 +144,6 @@ func TestRunMonitorStopsWhenRPCRequestIsCanceled(t *testing.T) {
 	case <-requestStarted:
 		cancel()
 	case <-time.After(2 * time.Second):
-		cancel()
 		t.Fatal("monitor did not start its initial RPC request")
 	}
 	select {
