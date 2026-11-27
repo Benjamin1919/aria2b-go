@@ -59,7 +59,7 @@ func New(cfg Config) (*Client, error) {
 	if url == "" {
 		url = "http://127.0.0.1:6800/jsonrpc"
 	}
-	parsedURL, err := neturl.ParseRequestURI(url)
+	parsedURL, err := neturl.Parse(url)
 	if err != nil || parsedURL.Host == "" ||
 		(parsedURL.Scheme != "http" && parsedURL.Scheme != "https") ||
 		parsedURL.User != nil || parsedURL.Fragment != "" {
