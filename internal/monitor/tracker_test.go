@@ -13,7 +13,7 @@ func TestTrackerReportsKnownMarkerOnce(t *testing.T) {
 	peer := aria2rpc.Peer{PeerID: "-XL0001-abcdefgh", IP: "192.0.2.4", UploadSpeed: "1000"}
 	now := time.Now()
 	first := tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
-	if len(first) != 1 || first[0].Reason != "client-marker:XL (peer-id)" {
+	if len(first) != 1 || first[0].Reason != "client-marker:XL (peer-id)" || first[0].BlockEligible {
 		t.Fatalf("unexpected first finding: %#v", first)
 	}
 	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second)); len(got) != 0 {
@@ -35,7 +35,7 @@ func TestTrackerDetectsSustainedUploadWithoutDownload(t *testing.T) {
 	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
 	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second))
 	got := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(10*time.Second))
-	if len(got) != 1 || got[0].Reason != "sustained-upload-without-download" {
+	if len(got) != 1 || got[0].Reason != "sustained-upload-without-download" || !got[0].BlockEligible {
 		t.Fatalf("unexpected finding: %#v", got)
 	}
 }
