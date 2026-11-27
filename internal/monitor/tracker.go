@@ -103,8 +103,11 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 			reason = "sustained-upload-without-download"
 			blockEligible = true
 		}
-		if reason != "" && !state.reported {
+		if reason != "" && (!state.reported || (blockEligible && !state.blockReported)) {
 			state.reported = true
+			if blockEligible {
+				state.blockReported = true
+			}
 			findings = append(findings, Finding{
 				GID: gid, PeerID: peer.PeerID, Client: client, IP: peer.IP,
 				Reason: reason, EstimatedUploaded: state.estimatedUploaded,
