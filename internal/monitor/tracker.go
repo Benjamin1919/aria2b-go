@@ -71,7 +71,7 @@ func NewTracker(policy Policy) *Tracker {
 
 func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Finding {
 	if t.peers == nil {
-		t.peers = make(map[string]*peerState)
+		t.peers = make(map[peerKey]*peerState)
 	}
 	findings := make([]Finding, 0)
 	for _, peer := range peers {
