@@ -64,3 +64,16 @@ jobs:
           sudo apt-get install -y nftables
       - name: Verify systemd NFTSet lifecycle
         run: sudo bash scripts/test-systemd-nftset.sh
+
+  cgroup-traffic-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install nftables and curl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables curl
+      - name: Verify real IPv4/IPv6 cgroup traffic isolation
+        run: sudo bash scripts/test-cgroup-traffic-isolation.sh
