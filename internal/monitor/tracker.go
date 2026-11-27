@@ -75,10 +75,13 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 	}
 	findings := make([]Finding, 0)
 	for _, peer := range peers {
-		ip := strings.TrimSpace(peer.IP)
-		if net.ParseIP(ip) == nil {
+		parsedIP := net.ParseIP(strings.TrimSpace(peer.IP))
+		if parsedIP == nil {
 			continue
 		}
+		// Canonicalize textual aliases so one endpoint cannot accumulate
+		// multiple independent histories under equivalent IP spellings.
+		ip := parsedIP.String()
 		key := peerKey{gid: gid, peerID: peer.PeerID, ip: ip}
 		state := t.peers[key]
 		if state != nil && now.Sub(state.lastSeen) > t.policy.StaleAfter {
