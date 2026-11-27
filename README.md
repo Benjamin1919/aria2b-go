@@ -91,6 +91,24 @@ The monitor supports tuning:
 - `--monitor-no-download-samples`: consecutive zero-download samples (default 3)
 - `--monitor-block-ttl`: timed block duration (default 24h)
 
+An example hardened systemd unit is provided at `deploy/aria2b-monitor.service`.
+Install it after placing the binary at `/usr/local/bin/aria2b`:
+
+```sh
+sudo install -Dm644 deploy/aria2b-monitor.service /etc/systemd/system/aria2b-monitor.service
+sudo install -d -m 700 /etc/aria2b
+sudoedit /etc/aria2b/aria2b.env
+sudo chmod 600 /etc/aria2b/aria2b.env
+sudo systemctl daemon-reload
+sudo systemctl enable --now aria2b-monitor
+```
+
+Put `ARIA2_RPC_SECRET=your-secret` in the environment file. The example unit
+only monitors; it does not automatically block. To enable blocking, add a
+systemd override that clears `ExecStart` and sets it to
+`/usr/local/bin/aria2b --monitor --monitor-block --systemd-unit aria2.service`.
+Change the unit name if your aria2 service differs.
+
 Peer ID markers are reported for review but are not alone eligible for automatic
 blocking. Automatic blocking requires the sustained-upload heuristic: estimated
 uploaded data reaches the configured threshold, download speed stays zero for
