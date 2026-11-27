@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"net"
 	"os"
 	"time"
 
@@ -30,6 +31,43 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "aria2b:", err)
 		os.Exit(2)
+	}
+
+	if (*blockIP != "" && *unblockIP != "") || (*blockIP != "" && *check) || (*unblockIP != "" && *check) {
+		fmt.Fprintln(os.Stderr, "aria2b: --block-ip, --unblock-ip, and --check cannot be combined in this way")
+		os.Exit(2)
+	}
+
+	if *blockIP != "" || *unblockIP != "" {
+		level := 1
+		if info.Mode == target.ModeCgroupV2 {
+			level, err = nftables.CgroupLevel(info.CgroupPath)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "aria2b:", err)
+				os.Exit(2)
+			}
+		}
+		manager := nftables.Manager{Config: nftables.DefaultConfig(level)}
+		if *blockIP != "" {
+			ip := net.ParseIP(*blockIP)
+			if ip == nil {
+				fmt.Fprintln(os.Stderr, "aria2b: --block-ip requires a valid IPv4 or IPv6 address")
+				os.Exit(2)
+			}
+			err = manager.Block(ctx, ip, *blockTTL)
+		} else {
+			ip := net.ParseIP(*unblockIP)
+			if ip == nil {
+				fmt.Fprintln(os.Stderr, "aria2b: --unblock-ip requires a valid IPv4 or IPv6 address")
+				os.Exit(2)
+			}
+			err = manager.Unblock(ctx, ip)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	if info.Mode == target.ModeCgroupV2 && (*printNFT || *printDropIn) {
