@@ -141,7 +141,6 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 			})
 		}
 	}
-	t.Prune(now)
 	return findings
 }
 
