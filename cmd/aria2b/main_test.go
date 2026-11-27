@@ -275,3 +275,28 @@ func TestRunMonitorDoesNotStartNextRPCAfterCancellation(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 }
+
+
+func TestRunMonitorDoesNotPruneWhenTellActiveFails(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "temporary RPC failure", http.StatusBadGateway)
+	}))
+	defer server.Close()
+
+	client, err := aria2rpc.New(aria2rpc.Config{URL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tracker := monitor.NewTracker(monitor.Policy{StaleAfter: time.Minute})
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.41"}
+	old := time.Now().Add(-2 * time.Minute)
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, old)
+
+	err = runMonitor(context.Background(), client, tracker, nftables.Manager{}, false, time.Hour, time.Hour)
+	if err == nil {
+		t.Fatal("expected initial tellActive failure")
+	}
+	if len(tracker.peers) != 1 {
+		t.Fatalf("tellActive failure must preserve peer history, got %d tracked peers", len(tracker.peers))
+	}
+}
