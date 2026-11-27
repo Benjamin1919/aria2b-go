@@ -50,10 +50,28 @@ intended for a first installation when `inet aria2b` does not exist. Review
 before applying. The drop-in uses systemd `NFTSet=` (systemd v255+) to keep the
 cgroup ID synchronized across service restarts. Install the table first, then
 install the drop-in, run `systemctl daemon-reload`, and restart aria2. This
-requires a system service, not a per-user unit. Rules are rendered but not
-automatically installed. For explicit UID compatibility mode, print UID-based
-output rules with `--mode uid --uid <UID> --print-nft`; the systemd cgroup
-drop-in is only applicable in cgroup mode.
+requires a system service, not a per-user unit. You can install the table
+directly after reviewing the configuration:
+
+```sh
+sudo ./aria2b --install-nft --systemd-unit aria2.service
+```
+
+A normal install does not delete anything and fails if `inet aria2b` already
+exists. If you intentionally want to replace that table, use the explicit
+destructive option:
+
+```sh
+sudo ./aria2b --replace-nft --systemd-unit aria2.service
+```
+
+Replacement deletes and recreates only `table inet aria2b` in one nftables
+transaction; **all existing rules and sets in that table are discarded**.
+Do not use it if the table contains rules managed by another application.
+Rules can also be printed for manual review instead of being applied. For
+explicit UID compatibility mode, print or install UID-based output rules with
+`--mode uid --uid <UID>`; the systemd cgroup drop-in is only applicable in
+cgroup mode.
 
 ## aria2 JSON-RPC inspection
 
