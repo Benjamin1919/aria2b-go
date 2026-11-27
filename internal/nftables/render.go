@@ -8,7 +8,21 @@ import (
 	"strings"
 )
 
-var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*// Package nftables renders the nftables objects used to isolate aria2 traffic.
+package nftables
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+)
+
+)
+
+// BlockedSetSize bounds memory use even if a large number of distinct peers
+// are blocked before their element timeouts expire.
+const BlockedSetSize = 65536
 
 type Config struct {
 	Table       string
@@ -68,8 +82,8 @@ func RenderNFT(c Config) (string, error) {
 	if c.UID == nil {
 		fmt.Fprintf(&b, "    set %s {\n        type cgroupsv2\n    }\n", c.CgroupSet)
 	}
-	fmt.Fprintf(&b, "    set %s {\n        type ipv4_addr\n        flags timeout\n        timeout 1h\n    }\n", c.BlockedIPv4)
-	fmt.Fprintf(&b, "    set %s {\n        type ipv6_addr\n        flags timeout\n        timeout 1h\n    }\n", c.BlockedIPv6)
+	fmt.Fprintf(&b, "    set %s {\n        type ipv4_addr\n        flags timeout\n        timeout 1h\n        size %d\n    }\n", c.BlockedIPv4, BlockedSetSize)
+	fmt.Fprintf(&b, "    set %s {\n        type ipv6_addr\n        flags timeout\n        timeout 1h\n        size %d\n    }\n", c.BlockedIPv6, BlockedSetSize)
 	b.WriteString("    chain output {\n        type filter hook output priority filter; policy accept;\n")
 	if c.UID != nil {
 		fmt.Fprintf(&b, "        meta skuid %d ip daddr @%s drop\n", *c.UID, c.BlockedIPv4)
