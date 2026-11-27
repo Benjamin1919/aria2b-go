@@ -83,7 +83,7 @@ func TestRPCClientDoesNotFollowRedirect(t *testing.T) {
 	}))
 	defer source.Close()
 
-	client, err := New(Config{URL: source.URL, Secret: "secret"})
+	client, err := New(Config{URL: source.URL, Secret: "secret", HTTPClient: &http.Client{}})
 	if err != nil { t.Fatal(err) }
 	if _, err := client.TellActive(context.Background()); err == nil {
 		t.Fatal("expected redirect response to be treated as HTTP error")
