@@ -19,7 +19,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.23.x"
+          go-version: "1.27.x"
           cache: true
       - name: Test
         run: go test -timeout 2m ./...
@@ -56,7 +56,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.23.x"
+          go-version: "1.27.x"
           cache: true
       - name: Build binary and checksums
         env:
@@ -88,7 +88,7 @@ jobs:
             sha256sum "$archive" > "$archive.sha256"
           )
       - name: Upload release assets
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: release-linux-${{ matrix.arch }}
           path: |
@@ -106,7 +106,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Download release assets
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: release-linux-*
           path: dist
