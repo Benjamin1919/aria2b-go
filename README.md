@@ -131,19 +131,34 @@ An example hardened systemd unit is provided at `deploy/aria2b-monitor.service`.
 Install it after placing the binary at `/usr/local/bin/aria2b`:
 
 ```sh
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin aria2b
 sudo install -Dm644 deploy/aria2b-monitor.service /etc/systemd/system/aria2b-monitor.service
-sudo install -d -m 700 /etc/aria2b
+sudo install -d -o root -g aria2b -m 750 /etc/aria2b
+sudo install -o root -g aria2b -m 640 /dev/null /etc/aria2b/aria2b.env
 sudoedit /etc/aria2b/aria2b.env
-sudo chmod 600 /etc/aria2b/aria2b.env
 sudo systemctl daemon-reload
 sudo systemctl enable --now aria2b-monitor
 ```
 
-Put `ARIA2_RPC_SECRET=your-secret` in the environment file. The example unit
-only monitors; it does not automatically block. To enable blocking, add a
-systemd override that clears `ExecStart` and sets it to
-`/usr/local/bin/aria2b --monitor --monitor-block --systemd-unit aria2.service`.
-Change the unit name if your aria2 service differs.
+Put `ARIA2_RPC_SECRET=your-secret` in the environment file. The default unit
+runs as the dedicated unprivileged `aria2b` account and only monitors; it does
+not need cgroup access or network-administration capabilities. To enable
+automatic blocking, create a systemd override with `sudo systemctl edit
+aria2b-monitor`:
+
+```ini
+[Service]
+User=root
+Group=root
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+ExecStart=
+ExecStart=/usr/local/bin/aria2b --monitor --monitor-block --systemd-unit aria2.service
+```
+
+Change the aria2 unit name if your service differs. Automatic blocking requires
+the aria2 service to be active, cgroup v2, systemd v255 or later, and the
+nftables table to have been installed.
 
 Peer ID markers are reported for review but are not alone eligible for automatic
 blocking. Automatic blocking requires the sustained-upload heuristic: estimated
