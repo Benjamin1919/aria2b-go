@@ -45,3 +45,24 @@ func TestClientNameUnknownPeerID(t *testing.T) {
 		t.Fatalf("ClientName() = %q", got)
 	}
 }
+
+func TestMarkerFindingDoesNotSuppressLaterBlockEvidence(t *testing.T) {
+	policy := Policy{
+		ClientMarkers: []string{"XL"},
+		MinEstimatedUpload: 100,
+		MinUploadSpeed: 10,
+		NoDownloadSamples: 2,
+		StaleAfter: time.Minute,
+	}
+	tracker := NewTracker(policy)
+	peer := aria2rpc.Peer{PeerID: "-XL0001-abcdefgh", IP: "192.0.2.9", UploadSpeed: "20", DownloadSpeed: "0"}
+	now := time.Now()
+	first := tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	if len(first) != 1 || first[0].BlockEligible {
+		t.Fatalf("marker should only be reportable: %#v", first)
+	}
+	second := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second))
+	if len(second) != 1 || !second[0].BlockEligible {
+		t.Fatalf("later sustained evidence should be block-eligible: %#v", second)
+	}
+}
