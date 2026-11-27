@@ -84,7 +84,10 @@ ARIA2_RPC_SECRET='your-secret' ./aria2b --rpc-peers <GID>
 ```
 
 Use `--rpc-url` to override the endpoint. These commands are read-only. Keep
-the RPC endpoint bound to localhost or a trusted network.
+the RPC endpoint bound to localhost or a trusted network. The RPC token is sent
+in the HTTP request body; with an `http://` endpoint it is not encrypted on
+the network. Use HTTPS for remote endpoints, and avoid exposing aria2 RPC
+directly to the public internet.
 
 ## Peer monitor
 
