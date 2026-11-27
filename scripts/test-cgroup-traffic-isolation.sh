@@ -121,7 +121,7 @@ EOF
   local cg
   cg="$(systemctl show --property=ControlGroup --value "${unit}.service")"
   [[ -n "${cg}" && "${cg}" != "/" ]] || { echo "FAIL: missing service cgroup." >&2; return 1; }
-  if ! nft list set inet "${table}" "${cgset}" | grep -Fq "${cg#/}"; then
+  if ! nft list set inet "${table}" "${cgset}" | grep -F "${cg#/}" >/dev/null; then
     echo "FAIL: systemd NFTSet does not contain service cgroup ${cg}." >&2
     nft list set inet "${table}" "${cgset}" >&2 || true
     return 1
