@@ -32,9 +32,9 @@ func main() {
 		rpcSecret   = flag.String("rpc-secret", os.Getenv("ARIA2_RPC_SECRET"), "aria2 RPC secret (or ARIA2_RPC_SECRET environment variable)")
 		rpcActive   = flag.Bool("rpc-list-active", false, "list active aria2 downloads via JSON-RPC")
 		rpcPeersGID = flag.String("rpc-peers", "", "list peers for the specified aria2 GID via JSON-RPC")
-	\tmonitorMode = flag.Bool("monitor", false, "continuously scan aria2 peers every five seconds")
-	\tmonitorBlock = flag.Bool("monitor-block", false, "automatically timed-block peers reported suspicious by --monitor")
-	\tmonitorTTL = flag.Duration("monitor-block-ttl", 24*time.Hour, "block duration for peers flagged by --monitor")
+		monitorMode = flag.Bool("monitor", false, "continuously scan aria2 peers every five seconds")
+		monitorBlock = flag.Bool("monitor-block", false, "automatically timed-block peers reported suspicious by --monitor")
+		monitorTTL = flag.Duration("monitor-block-ttl", 24*time.Hour, "block duration for peers flagged by --monitor")
 	)
 	flag.Parse()
 
@@ -80,8 +80,8 @@ func main() {
 	}
 
 	if *monitorMode && (*check || *blockIP != "" || *unblockIP != "" || *printNFT || *printDropIn) {
-	\tfmt.Fprintln(os.Stderr, "aria2b: --monitor cannot be combined with preflight, nft output, or manual block commands")
-	\tos.Exit(2)
+		fmt.Fprintln(os.Stderr, "aria2b: --monitor cannot be combined with preflight, nft output, or manual block commands")
+		os.Exit(2)
 	}
 	if *monitorMode {
 		rpcClient, err := aria2rpc.New(aria2rpc.Config{URL: *rpcURL, Secret: *rpcSecret})
