@@ -290,6 +290,8 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 							return nil
 						}
 						fmt.Fprintf(os.Stderr, "aria2b: block peer %s: %v (will retry on a later scan)\n", finding.IP, err)
+					} else {
+						tracker.BlockSucceeded(finding, time.Now(), ttl)
 					}
 				}
 			}
