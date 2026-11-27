@@ -108,6 +108,23 @@ func TestTrackerPrunesStalePeerWhenNoPeersObserved(t *testing.T) {
 	}
 }
 
+func TestTrackerPeerKeysDoNotCollideOnSeparators(t *testing.T) {
+	tracker := NewTracker(Policy{StaleAfter: time.Minute})
+	now := time.Now()
+	peers := []aria2rpc.Peer{
+		{PeerID: "b|c", IP: "192.0.2.13", UploadSpeed: "10"},
+		{PeerID: "c", IP: "192.0.2.13", UploadSpeed: "20"},
+	}
+	tracker.Observe("a", peers, now)
+	if len(tracker.peers) != 2 {
+		t.Fatalf("distinct peer identities must have independent state, got %d entries", len(tracker.peers))
+	}
+	if tracker.peers[peerKey{gid: "a", peerID: "b|c", ip: "192.0.2.13"}] == nil ||
+		tracker.peers[peerKey{gid: "a", peerID: "c", ip: "192.0.2.13"}] == nil {
+		t.Fatal("expected both structured peer keys to be present")
+	}
+}
+
 func TestTrackerIgnoresInvalidPeerIP(t *testing.T) {
 	tracker := NewTracker(DefaultPolicy())
 	got := tracker.Observe("gid", []aria2rpc.Peer{{
@@ -124,7 +141,7 @@ func TestTrackerUploadEstimateSaturates(t *testing.T) {
 	now := time.Now()
 	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
 	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(10*time.Second))
-	state := tracker.peers["gid|"+peer.PeerID+"|"+peer.IP]
+	state := tracker.peers[peerKey{gid: "gid", peerID: peer.PeerID, ip: peer.IP}]
 	if state == nil || state.estimatedUploaded != ^uint64(0) {
 		t.Fatalf("expected saturated upload estimate, got %#v", state)
 	}
