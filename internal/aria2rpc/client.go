@@ -58,12 +58,20 @@ func New(cfg Config) (*Client, error) {
 	if url == "" {
 		url = "http://127.0.0.1:6800/jsonrpc"
 	}
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		return nil, errors.New("RPC URL must use http:// or https://")
+	parsedURL, err := url.ParseRequestURI(url)
+	if err != nil || parsedURL.Host == "" ||
+		(parsedURL.Scheme != "http" && parsedURL.Scheme != "https") ||
+		parsedURL.User != nil || parsedURL.Fragment != "" {
+		return nil, errors.New("RPC URL must be a valid http(s) URL without userinfo or fragment")
 	}
 	client := cfg.HTTPClient
 	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+		client = &http.Client{
+			Timeout: 10 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return http.ErrUseLastResponse
+			},
+		}
 	}
 	maxBytes := cfg.MaxBytes
 	if maxBytes <= 0 {
