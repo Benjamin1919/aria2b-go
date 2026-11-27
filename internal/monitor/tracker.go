@@ -115,12 +115,18 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 			})
 		}
 	}
+	t.Prune(now)
+	return findings
+}
+
+// Prune removes peer state not observed within StaleAfter. Call it on every
+// scan, including scans where aria2 has no active peers.
+func (t *Tracker) Prune(now time.Time) {
 	for key, state := range t.peers {
 		if now.Sub(state.lastSeen) > t.policy.StaleAfter {
 			delete(t.peers, key)
 		}
 	}
-	return findings
 }
 
 func parseRate(value string) uint64 {
