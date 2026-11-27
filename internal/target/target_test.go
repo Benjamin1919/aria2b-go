@@ -29,3 +29,16 @@ func TestResolveRejectsUnknownMode(t *testing.T) {
 		t.Fatalf("expected unsupported mode error, got %v", err)
 	}
 }
+
+func TestValidateCgroupPath(t *testing.T) {
+	for _, path := range []string{"/system.slice/aria2.service", "/system.slice/foo..bar"} {
+		if err := validateCgroupPath(path); err != nil {
+			t.Errorf("valid path %q rejected: %v", path, err)
+		}
+	}
+	for _, path := range []string{"", "relative/path", "/", "/system.slice/../etc", "/system.slice//aria2.service", "/system.slice/./aria2.service"} {
+		if err := validateCgroupPath(path); err == nil {
+			t.Errorf("invalid path %q accepted", path)
+		}
+	}
+}
