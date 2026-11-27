@@ -18,8 +18,15 @@ import (
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
 
+var (
+	version   = "dev"
+	commit    = "unknown"
+	buildDate = "unknown"
+)
+
 func main() {
 	var (
+		showVersion = flag.Bool("version", false, "print version information and exit")
 		mode        = flag.String("mode", "cgroupv2", "traffic selector: cgroupv2 or uid")
 		unit        = flag.String("systemd-unit", "aria2.service", "systemd unit to target in cgroupv2 mode")
 		uid         = flag.Int("uid", -1, "socket owner UID (required in uid mode)")
@@ -45,6 +52,11 @@ func main() {
 		monitorMarkers = flag.String("monitor-markers", "XL,XF", "comma-separated peer ID client markers to report")
 	)
 	flag.Parse()
+
+	if *showVersion {
+		fmt.Println(versionString())
+		return
+	}
 
 	if err := validateOperationFlags(operationFlags{
 		check: *check, printNFT: *printNFT, printDropIn: *printDropIn,
@@ -228,6 +240,10 @@ func main() {
 	os.Exit(1)
 }
 
+
+func versionString() string {
+	return fmt.Sprintf("aria2b %s (commit %s, built %s)", version, commit, buildDate)
+}
 
 type operationFlags struct {
 	check, printNFT, printDropIn bool
