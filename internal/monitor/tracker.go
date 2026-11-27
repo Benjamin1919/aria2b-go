@@ -81,12 +81,17 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		}
 		key := peerKey{gid: gid, peerID: peer.PeerID, ip: ip}
 		state := t.peers[key]
+		if state != nil && now.Sub(state.lastSeen) > t.policy.StaleAfter {
+			// A long observation gap invalidates the previous rate sample. Do not
+			// extrapolate an old upload rate across the entire monitoring outage.
+			state = nil
+		}
 		if state == nil {
 			state = &peerState{lastSeen: now, lastSample: now}
 			t.peers[key] = state
 		}
-		upload := parseRate(peer.UploadSpeed)
-		download := parseRate(peer.DownloadSpeed)
+		upload, uploadValid := parseRate(peer.UploadSpeed)
+		download, downloadValid := parseRate(peer.DownloadSpeed)
 		if !state.lastSample.IsZero() && now.After(state.lastSample) {
 			elapsed := now.Sub(state.lastSample).Seconds()
 			state.estimatedUploaded = saturatingAdd(state.estimatedUploaded, estimatedBytes(state.lastUploadSpeed, elapsed))
@@ -94,8 +99,10 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		state.lastUploadSpeed = upload
 		state.lastSample = now
 		state.lastSeen = now
-		if download == 0 && upload >= t.policy.MinUploadSpeed {
-			state.noDownloadCount++
+		if uploadValid && downloadValid && download == 0 && upload >= t.policy.MinUploadSpeed {
+			if state.noDownloadCount < t.policy.NoDownloadSamples {
+				state.noDownloadCount++
+			}
 		} else {
 			state.noDownloadCount = 0
 		}
@@ -173,12 +180,16 @@ func saturatingAdd(a, b uint64) uint64 {
 	return a + b
 }
 
-func parseRate(value string) uint64 {
-	n, err := strconv.ParseUint(strings.TrimSpace(value), 10, 64)
-	if err != nil {
-		return 0
+func parseRate(value string) (uint64, bool) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return 0, false
 	}
-	return n
+	n, err := strconv.ParseUint(value, 10, 64)
+	if err != nil {
+		return 0, false
+	}
+	return n, true
 }
 
 func containsMarker(client string, markers []string) bool {
