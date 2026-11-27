@@ -1,0 +1,76 @@
+// Package target validates which process traffic aria2b should manage.
+package target
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+)
+
+type Mode string
+
+const (
+	ModeCgroupV2 Mode = "cgroupv2"
+	ModeUID      Mode = "uid"
+)
+
+type Config struct {
+	Mode Mode
+	Unit string
+	UID  int
+}
+
+type Info struct {
+	Mode       Mode
+	Unit       string
+	CgroupPath string
+	UID        int
+}
+
+// Resolve validates the configured traffic selector without changing the host.
+func Resolve(ctx context.Context, cfg Config) (Info, error) {
+	switch cfg.Mode {
+	case ModeCgroupV2:
+		return resolveCgroupV2(ctx, cfg.Unit)
+	case ModeUID:
+		if cfg.UID < 0 {
+			return Info{}, errors.New("uid mode requires --uid with a non-negative UID")
+		}
+		return Info{Mode: ModeUID, UID: cfg.UID}, nil
+	default:
+		return Info{}, fmt.Errorf("unsupported mode %q (choose cgroupv2 or uid)", cfg.Mode)
+	}
+}
+
+func resolveCgroupV2(ctx context.Context, unit string) (Info, error) {
+	if strings.TrimSpace(unit) == "" {
+		return Info{}, errors.New("cgroupv2 mode requires a systemd unit name")
+	}
+
+	// A unified cgroup v2 hierarchy exposes cgroup.controllers at its mount root.
+	if _, err := os.Stat("/sys/fs/cgroup/cgroup.controllers"); err != nil {
+		return Info{}, fmt.Errorf("cgroup v2 unified hierarchy is unavailable: %w", err)
+	}
+
+	out, err := exec.CommandContext(ctx, "systemctl", "show", "--property=ControlGroup", "--value", unit).Output()
+	if err != nil {
+		return Info{}, fmt.Errorf("query systemd unit %q (is systemd available and the unit loaded?): %w", unit, err)
+	}
+	cg := strings.TrimSpace(string(out))
+	if cg == "" || cg == "/" {
+		return Info{}, fmt.Errorf("systemd unit %q has no active ControlGroup; start the service first", unit)
+	}
+	if !filepath.IsAbs(cg) || strings.Contains(cg, "..") {
+		return Info{}, fmt.Errorf("systemd returned an invalid ControlGroup path %q", cg)
+	}
+
+	full := filepath.Join("/sys/fs/cgroup", filepath.Clean(cg))
+	if _, err := os.Stat(full); err != nil {
+		return Info{}, fmt.Errorf("unit cgroup %q is not present under /sys/fs/cgroup: %w", cg, err)
+	}
+	return Info{Mode: ModeCgroupV2, Unit: unit, CgroupPath: cg}, nil
+}
