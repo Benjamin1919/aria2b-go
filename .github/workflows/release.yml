@@ -79,7 +79,9 @@ jobs:
           cp README.md LICENSE dist/
           mkdir -p dist/deploy
           cp deploy/aria2b-monitor.service dist/deploy/
-          archive="aria2b_${VERSION#v}_linux_${GOARCH}.tar.gz"
+          archive_version="${VERSION#v}"
+          archive_version="${archive_version//\//-}"
+          archive="aria2b_${archive_version}_linux_${GOARCH}.tar.gz"
           (
             cd dist
             tar -czf "$archive" aria2b README.md LICENSE deploy
