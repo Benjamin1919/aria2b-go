@@ -67,6 +67,33 @@ func TestMarkerFindingDoesNotSuppressLaterBlockEvidence(t *testing.T) {
 	}
 }
 
+func TestTrackerRetriesAfterBlockFailure(t *testing.T) {
+	policy := Policy{
+		ClientMarkers: []string{},
+		MinEstimatedUpload: 100,
+		MinUploadSpeed: 10,
+		NoDownloadSamples: 2,
+		StaleAfter: time.Minute,
+	}
+	tracker := NewTracker(policy)
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.12", UploadSpeed: "20", DownloadSpeed: "0"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	findings := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second))
+	if len(findings) != 1 || !findings[0].BlockEligible {
+		t.Fatalf("expected initial block-eligible finding, got %#v", findings)
+	}
+
+	tracker.BlockFailed(findings[0])
+	retry := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(10*time.Second))
+	if len(retry) != 1 || !retry[0].BlockEligible {
+		t.Fatalf("expected block-eligible finding after failed attempt, got %#v", retry)
+	}
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(15*time.Second)); len(got) != 0 {
+		t.Fatalf("successful retry should remain suppressed, got %#v", got)
+	}
+}
+
 func TestTrackerPrunesStalePeerWhenNoPeersObserved(t *testing.T) {
 	tracker := NewTracker(Policy{StaleAfter: time.Minute})
 	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.10"}
