@@ -99,8 +99,12 @@ directly to the public internet.
 Start monitoring (JSON Lines output, no blocking):
 
 ```sh
-ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor
+ARIA2_RPC_SECRET='your-secret' ./aria2b --monitor
 ```
+
+Read-only monitoring uses only aria2 JSON-RPC. It does not require root,
+nftables, cgroup v2, or an active systemd unit. Automatic blocking additionally
+requires the configured traffic target and an installed nftables table.
 
 To enable automatic timed blocking:
 
