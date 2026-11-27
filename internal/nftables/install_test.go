@@ -55,3 +55,18 @@ func TestInstallPropagatesError(t *testing.T) {
 		t.Fatalf("expected safe existing-table guidance, got %v", err)
 	}
 }
+
+
+func TestInstallDoesNotMisclassifyMissingObjectsAsExistingTable(t *testing.T) {
+	fake := &fakeRulesetExecutor{err: errors.New("referenced set does not exist")}
+	err := Install(context.Background(), DefaultConfig(2), "", false, fake)
+	if err == nil {
+		t.Fatal("expected install error")
+	}
+	if strings.Contains(err.Error(), "--replace-nft") {
+		t.Fatalf("missing object error must not recommend destructive replacement: %v", err)
+	}
+	if !strings.Contains(err.Error(), "referenced set does not exist") {
+		t.Fatalf("original nft error was not preserved: %v", err)
+	}
+}
