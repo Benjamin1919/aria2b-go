@@ -289,3 +289,28 @@ func TestEstimatedBytesBetweenRatesKeepsConstantRateEstimate(t *testing.T) {
 		t.Fatalf("constant-rate estimate = %d, want 100", got)
 	}
 }
+
+
+func TestTrackerDoesNotEstimateAcrossInvalidUploadRate(t *testing.T) {
+	tracker := NewTracker(Policy{StaleAfter: time.Minute})
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.60", UploadSpeed: "100"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+
+	peer.UploadSpeed = "invalid"
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(10*time.Second))
+	state := tracker.peers[peerKey{gid: "gid", peerID: peer.PeerID, ip: peer.IP}]
+	if state == nil || state.estimatedUploaded != 0 {
+		t.Fatalf("invalid upload rate must not add estimated bytes, got %#v", state)
+	}
+
+	peer.UploadSpeed = "100"
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(20*time.Second))
+	if state.estimatedUploaded != 0 {
+		t.Fatalf("must not estimate across an invalid sample, got %d", state.estimatedUploaded)
+	}
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(30*time.Second))
+	if state.estimatedUploaded != 1000 {
+		t.Fatalf("valid adjacent samples should resume estimation, got %d", state.estimatedUploaded)
+	}
+}
