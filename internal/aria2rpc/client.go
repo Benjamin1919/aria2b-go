@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -58,7 +59,7 @@ func New(cfg Config) (*Client, error) {
 	if url == "" {
 		url = "http://127.0.0.1:6800/jsonrpc"
 	}
-	parsedURL, err := url.ParseRequestURI(url)
+	parsedURL, err := neturl.ParseRequestURI(url)
 	if err != nil || parsedURL.Host == "" ||
 		(parsedURL.Scheme != "http" && parsedURL.Scheme != "https") ||
 		parsedURL.User != nil || parsedURL.Fragment != "" {
