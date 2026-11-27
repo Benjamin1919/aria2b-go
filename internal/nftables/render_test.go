@@ -31,6 +31,9 @@ func TestRenderNFT(t *testing.T) {
 	for _, want := range []string{
 		"table inet aria2b",
 		"type cgroupsv2",
+		"flags timeout",
+		"timeout 1h",
+		"size 65536",
 		"socket cgroupv2 level 2 @aria2_cgroup",
 		"ip daddr @blocked_ipv4 drop",
 		"ip6 daddr @blocked_ipv6 drop",
