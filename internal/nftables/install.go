@@ -45,7 +45,8 @@ func Install(ctx context.Context, cfg Config, binary string, replace bool, execu
 		executor = commandRulesetExecutor{}
 	}
 	if err := executor.Apply(ctx, binary, []byte(rules)); err != nil {
-		if !replace && strings.Contains(strings.ToLower(err.Error()), "exist") {
+		message := strings.ToLower(err.Error())
+		if !replace && (strings.Contains(message, "file exists") || strings.Contains(message, "already exists")) {
 			return fmt.Errorf("could not install nftables table (it may already exist); inspect it or use --replace-nft to explicitly replace it: %w", err)
 		}
 		return err
