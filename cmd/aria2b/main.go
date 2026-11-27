@@ -165,13 +165,26 @@ func main() {
 		return
 	}
 
-	if info.Mode == target.ModeCgroupV2 && (*printNFT || *printDropIn) {
-		level, err := nftables.CgroupLevel(info.CgroupPath)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "aria2b:", err)
-			os.Exit(2)
+	if *printNFT || *printDropIn {
+		var nftCfg nftables.Config
+		if info.Mode == target.ModeCgroupV2 {
+			level, err := nftables.CgroupLevel(info.CgroupPath)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "aria2b:", err)
+				os.Exit(2)
+			}
+			nftCfg = nftables.DefaultConfig(level)
+		} else {
+			if *printDropIn {
+				fmt.Fprintln(os.Stderr, "aria2b: --print-systemd-dropin requires cgroupv2 mode")
+				os.Exit(2)
+			}
+			if info.UID < 0 || uint64(info.UID) > uint64(^uint32(0)) {
+				fmt.Fprintln(os.Stderr, "aria2b: UID is outside nftables' supported range")
+				os.Exit(2)
+			}
+			nftCfg = nftables.DefaultUIDConfig(uint32(info.UID))
 		}
-		nftCfg := nftables.DefaultConfig(level)
 		if *printNFT {
 			output, err := nftables.RenderNFT(nftCfg)
 			if err != nil {
