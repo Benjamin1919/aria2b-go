@@ -23,6 +23,16 @@ func TestResolveUID(t *testing.T) {
 	}
 }
 
+func TestResolveUIDRejectsValuesOutsideNFTablesRange(t *testing.T) {
+	if ^uint(0)>>32 == 0 {
+		t.Skip("test requires an architecture with 64-bit int")
+	}
+	_, err := Resolve(context.Background(), Config{Mode: ModeUID, UID: int(uint64(^uint32(0)) + 1)})
+	if err == nil || !strings.Contains(err.Error(), "32-bit range") {
+		t.Fatalf("expected nftables UID range error, got %v", err)
+	}
+}
+
 func TestResolveRejectsUnknownMode(t *testing.T) {
 	_, err := Resolve(context.Background(), Config{Mode: "comm"})
 	if err == nil || !strings.Contains(err.Error(), "unsupported mode") {
