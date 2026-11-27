@@ -20,6 +20,9 @@ func main() {
 		check      = flag.Bool("check", false, "run target preflight checks and exit")
 		printNFT   = flag.Bool("print-nft", false, "print initial nftables table configuration")
 		printDropIn = flag.Bool("print-systemd-dropin", false, "print the systemd service drop-in for NFTSet")
+		blockIP = flag.String("block-ip", "", "add an IP address to the timed block set")
+		unblockIP = flag.String("unblock-ip", "", "remove an IP address from the block set")
+		blockTTL = flag.Duration("block-ttl", time.Hour, "block duration (used with --block-ip)")
 	)
 	flag.Parse()
 
