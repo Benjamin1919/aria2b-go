@@ -303,25 +303,67 @@ func TestRunMonitorDoesNotPruneWhenTellActiveFails(t *testing.T) {
 	}
 }
 
-func TestValidateRPCOperationFlags(t *testing.T) {
-	if err := validateRPCOperationFlags(true, false, false, false, false, false, false, false, false); err != nil {
-		t.Fatalf("standalone RPC inspection should be accepted: %v", err)
+func TestValidateOperationFlags(t *testing.T) {
+	validMonitor := operationFlags{
+		monitor: true, monitorInterval: 5 * time.Second,
+		monitorMinUpload: 64 << 20, monitorMinUploadSpeed: 16 << 10,
+		monitorNoDownloadSamples: 3, monitorTTL: 24 * time.Hour,
 	}
-	cases := []struct {
+	validCases := []struct {
 		name string
-		args [9]bool
+		flags operationFlags
 	}{
-		{name: "RPC with preflight", args: [9]bool{true, false, true}},
-		{name: "RPC with nft output", args: [9]bool{true, false, false, true}},
-		{name: "RPC with manual block", args: [9]bool{true, false, false, false, false, true}},
-		{name: "RPC with monitor", args: [9]bool{true, false, false, false, false, false, false, true}},
-		{name: "both RPC operations", args: [9]bool{true, true}},
-		{name: "block without monitor", args: [9]bool{false, false, false, false, false, false, false, false, true}},
+		{name: "no operation", flags: operationFlags{}},
+		{name: "preflight", flags: operationFlags{check: true}},
+		{name: "print nft and drop-in together", flags: operationFlags{printNFT: true, printDropIn: true}},
+		{name: "install", flags: operationFlags{installNFT: true}},
+		{name: "replace", flags: operationFlags{replaceNFT: true}},
+		{name: "manual block", flags: operationFlags{blockIP: true, blockTTL: time.Hour}},
+		{name: "manual unblock", flags: operationFlags{unblockIP: true}},
+		{name: "RPC active", flags: operationFlags{rpcActive: true}},
+		{name: "RPC peers", flags: operationFlags{rpcPeers: true}},
+		{name: "monitor", flags: validMonitor},
+		{name: "monitor with blocking", flags: func() operationFlags { f := validMonitor; f.monitorBlock = true; return f }()},
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if err := validateRPCOperationFlags(tc.args[0], tc.args[1], tc.args[2], tc.args[3], tc.args[4], tc.args[5], tc.args[6], tc.args[7], tc.args[8]); err == nil {
-				t.Fatal("expected conflicting operation flags to be rejected")
+	for _, tc := range validCases {
+		t.Run("valid/"+tc.name, func(t *testing.T) {
+			if err := validateOperationFlags(tc.flags); err != nil {
+				t.Fatalf("expected valid operation flags, got %v", err)
+			}
+		})
+	}
+
+	invalidCases := []struct {
+		name string
+		flags operationFlags
+	}{
+		{name: "install and replace", flags: operationFlags{installNFT: true, replaceNFT: true}},
+		{name: "install with check", flags: operationFlags{installNFT: true, check: true}},
+		{name: "replace with monitor", flags: operationFlags{replaceNFT: true, monitor: true}},
+		{name: "RPC with preflight", flags: operationFlags{rpcActive: true, check: true}},
+		{name: "RPC with nft output", flags: operationFlags{rpcActive: true, printNFT: true}},
+		{name: "RPC with manual block", flags: operationFlags{rpcActive: true, blockIP: true, blockTTL: time.Hour}},
+		{name: "RPC with monitor", flags: operationFlags{rpcActive: true, monitor: true}},
+		{name: "both RPC operations", flags: operationFlags{rpcActive: true, rpcPeers: true}},
+		{name: "block without monitor", flags: operationFlags{monitorBlock: true}},
+		{name: "monitor with preflight", flags: func() operationFlags { f := validMonitor; f.check = true; return f }()},
+		{name: "monitor with manual block", flags: func() operationFlags { f := validMonitor; f.blockIP = true; f.blockTTL = time.Hour; return f }()},
+		{name: "check with nft output", flags: operationFlags{check: true, printNFT: true}},
+		{name: "check with manual block", flags: operationFlags{check: true, blockIP: true, blockTTL: time.Hour}},
+		{name: "both manual block operations", flags: operationFlags{blockIP: true, unblockIP: true, blockTTL: time.Hour}},
+		{name: "manual block with nft output", flags: operationFlags{blockIP: true, printNFT: true, blockTTL: time.Hour}},
+		{name: "zero manual block TTL", flags: operationFlags{blockIP: true}},
+		{name: "negative manual block TTL", flags: operationFlags{blockIP: true, blockTTL: -time.Second}},
+		{name: "zero monitor interval", flags: func() operationFlags { f := validMonitor; f.monitorInterval = 0; return f }()},
+		{name: "zero upload threshold", flags: func() operationFlags { f := validMonitor; f.monitorMinUpload = 0; return f }()},
+		{name: "zero upload speed threshold", flags: func() operationFlags { f := validMonitor; f.monitorMinUploadSpeed = 0; return f }()},
+		{name: "zero no-download samples", flags: func() operationFlags { f := validMonitor; f.monitorNoDownloadSamples = 0; return f }()},
+		{name: "non-positive monitor block TTL", flags: func() operationFlags { f := validMonitor; f.monitorBlock = true; f.monitorTTL = 0; return f }()},
+	}
+	for _, tc := range invalidCases {
+		t.Run("invalid/"+tc.name, func(t *testing.T) {
+			if err := validateOperationFlags(tc.flags); err == nil {
+				t.Fatal("expected conflicting or invalid operation flags to be rejected")
 			}
 		})
 	}
