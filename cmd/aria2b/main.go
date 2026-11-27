@@ -55,10 +55,11 @@ func main() {
 		os.Exit(2)
 	}
 
-	if (*rpcActive && *rpcPeersGID != "") ||
-		(*monitorMode && (*rpcActive || *rpcPeersGID != "")) ||
-		(*monitorBlock && !*monitorMode) {
-		fmt.Fprintln(os.Stderr, "aria2b: conflicting RPC/monitor options")
+	if err := validateRPCOperationFlags(
+		*rpcActive, *rpcPeersGID != "", *check, *printNFT, *printDropIn,
+		*blockIP != "", *unblockIP != "", *monitorMode, *monitorBlock,
+	); err != nil {
+		fmt.Fprintln(os.Stderr, "aria2b:", err)
 		os.Exit(2)
 	}
 	if *rpcActive || *rpcPeersGID != "" {
@@ -240,6 +241,20 @@ func main() {
 
 	fmt.Fprintln(os.Stderr, "aria2b: target preflight passed; use --monitor to scan aria2 peers")
 	os.Exit(1)
+}
+
+
+func validateRPCOperationFlags(rpcActive, rpcPeers, check, printNFT, printDropIn, blockIP, unblockIP, monitorMode, monitorBlock bool) error {
+	if rpcActive && rpcPeers {
+		return fmt.Errorf("conflicting RPC/monitor options")
+	}
+	if monitorBlock && !monitorMode {
+		return fmt.Errorf("--monitor-block requires --monitor")
+	}
+	if (rpcActive || rpcPeers) && (check || printNFT || printDropIn || blockIP || unblockIP || monitorMode || monitorBlock) {
+		return fmt.Errorf("RPC inspection cannot be combined with target, nftables, block, or monitor operations")
+	}
+	return nil
 }
 
 func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.Tracker, manager nftables.Manager, block bool, ttl, interval time.Duration) error {
