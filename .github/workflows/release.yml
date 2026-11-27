@@ -71,9 +71,9 @@ jobs:
           mkdir -p dist/deploy
           cp deploy/aria2b-monitor.service dist/deploy/
           archive="aria2b_${VERSION#v}_linux_${GOARCH}.tar.gz"
-          tar -C dist -czf "dist/$archive" aria2b README.md LICENSE deploy
           (
             cd dist
+            tar -czf "$archive" aria2b README.md LICENSE deploy
             sha256sum "$archive" > "$archive.sha256"
           )
 
