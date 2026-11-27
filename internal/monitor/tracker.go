@@ -172,10 +172,19 @@ func (t *Tracker) BlockFailed(f Finding) {
 	}
 }
 
-// Prune removes peer state not observed within StaleAfter. Call it on every
-// scan, including scans where aria2 has no active peers.
+// Prune removes peer state not observed within StaleAfter.
 func (t *Tracker) Prune(now time.Time) {
+	t.PruneExcept(now, nil)
+}
+
+// PruneExcept removes stale peer state except for GIDs whose peer queries
+// failed during the current scan. A failed RPC request is not evidence that
+// those peers have disconnected.
+func (t *Tracker) PruneExcept(now time.Time, preserveGIDs map[string]struct{}) {
 	for key, state := range t.peers {
+		if _, preserve := preserveGIDs[key.gid]; preserve {
+			continue
+		}
 		if now.Sub(state.lastSeen) > t.policy.StaleAfter {
 			delete(t.peers, key)
 		}
