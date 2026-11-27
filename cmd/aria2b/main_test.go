@@ -15,6 +15,17 @@ import (
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
 
+func TestVersionString(t *testing.T) {
+	oldVersion, oldCommit, oldBuildDate := version, commit, buildDate
+	t.Cleanup(func() {
+		version, commit, buildDate = oldVersion, oldCommit, oldBuildDate
+	})
+	version, commit, buildDate = "v0.1.0", "abc1234", "2026-11-28T12:00:00Z"
+	if got, want := versionString(), "aria2b v0.1.0 (commit abc1234, built 2026-11-28T12:00:00Z)"; got != want {
+		t.Fatalf("versionString() = %q, want %q", got, want)
+	}
+}
+
 func TestResolveTargetForOperationSkipsReadOnlyMonitorTarget(t *testing.T) {
 	invalidTarget := target.Config{Mode: target.Mode("invalid")}
 	info, err := resolveTargetForOperation(context.Background(), invalidTarget, true, false)
