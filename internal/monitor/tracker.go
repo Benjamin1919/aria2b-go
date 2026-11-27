@@ -121,6 +121,20 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 	return findings
 }
 
+// BlockFailed makes a block-eligible peer reportable again after nftables
+// rejects a block attempt. A successful block remains suppressed until the
+// peer state expires.
+func (t *Tracker) BlockFailed(f Finding) {
+	if t == nil || t.peers == nil || !f.BlockEligible {
+		return
+	}
+	key := f.GID + "|" + f.PeerID + "|" + f.IP
+	if state := t.peers[key]; state != nil {
+		state.reported = false
+		state.blockReported = false
+	}
+}
+
 // Prune removes peer state not observed within StaleAfter. Call it on every
 // scan, including scans where aria2 has no active peers.
 func (t *Tracker) Prune(now time.Time) {
