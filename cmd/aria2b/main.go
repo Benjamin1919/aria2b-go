@@ -38,8 +38,10 @@ func main() {
 	)
 	flag.Parse()
 
-	if *rpcActive && *rpcPeersGID != "" {
-		fmt.Fprintln(os.Stderr, "aria2b: --rpc-list-active and --rpc-peers cannot be combined")
+	if (*rpcActive && *rpcPeersGID != "") ||
+		(*monitorMode && (*rpcActive || *rpcPeersGID != "")) ||
+		(*monitorBlock && !*monitorMode) {
+		fmt.Fprintln(os.Stderr, "aria2b: conflicting RPC/monitor options")
 		os.Exit(2)
 	}
 	if *rpcActive || *rpcPeersGID != "" {
