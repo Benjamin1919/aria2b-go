@@ -111,16 +111,17 @@ func TestTrackerPrunesStalePeerWhenNoPeersObserved(t *testing.T) {
 func TestTrackerPeerKeysDoNotCollideOnSeparators(t *testing.T) {
 	tracker := NewTracker(Policy{StaleAfter: time.Minute})
 	now := time.Now()
-	peers := []aria2rpc.Peer{
-		{PeerID: "b|c", IP: "192.0.2.13", UploadSpeed: "10"},
-		{PeerID: "c", IP: "192.0.2.13", UploadSpeed: "20"},
-	}
-	tracker.Observe("a", peers, now)
+	tracker.Observe("a|b", []aria2rpc.Peer{
+		{PeerID: "c", IP: "192.0.2.13", UploadSpeed: "10"},
+	}, now)
+	tracker.Observe("a", []aria2rpc.Peer{
+		{PeerID: "b|c", IP: "192.0.2.13", UploadSpeed: "20"},
+	}, now.Add(time.Second))
 	if len(tracker.peers) != 2 {
 		t.Fatalf("distinct peer identities must have independent state, got %d entries", len(tracker.peers))
 	}
-	if tracker.peers[peerKey{gid: "a", peerID: "b|c", ip: "192.0.2.13"}] == nil ||
-		tracker.peers[peerKey{gid: "a", peerID: "c", ip: "192.0.2.13"}] == nil {
+	if tracker.peers[peerKey{gid: "a|b", peerID: "c", ip: "192.0.2.13"}] == nil ||
+		tracker.peers[peerKey{gid: "a", peerID: "b|c", ip: "192.0.2.13"}] == nil {
 		t.Fatal("expected both structured peer keys to be present")
 	}
 }
