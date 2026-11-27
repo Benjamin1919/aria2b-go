@@ -55,8 +55,8 @@ Go linker flags for the `main.version`, `main.commit`, and
 sudo ./aria2b --check --systemd-unit aria2.service
 ```
 
-This checks cgroup v2 and the systemd unit's cgroup path without modifying the
-host.
+This checks cgroup v2, systemd v255 or later (required for `NFTSet=`), and
+the systemd unit's cgroup path without modifying the host.
 
 ## nftables configuration
 
