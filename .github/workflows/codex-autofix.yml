@@ -55,7 +55,8 @@ jobs:
       - name: Export proposed patch
         id: diff
         run: |
-          git add -N .\n          git diff --binary -- . ':!codex-summary.md' > "$RUNNER_TEMP/autofix.patch"
+          git add -N .
+          git diff --binary -- . ':!codex-summary.md' > "$RUNNER_TEMP/autofix.patch"
           if [ -s "$RUNNER_TEMP/autofix.patch" ]; then
             echo "has_patch=true" >> "$GITHUB_OUTPUT"
           else
