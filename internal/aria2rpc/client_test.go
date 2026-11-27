@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -49,6 +50,42 @@ func TestGetPeersRPCError(t *testing.T) {
 	client, _ := New(Config{URL:server.URL})
 	_, err := client.GetPeers(context.Background(), "gid")
 	if err == nil { t.Fatal("expected RPC error") }
+}
+
+func TestNewRejectsMaxInt64ResponseLimit(t *testing.T) {
+	if _, err := New(Config{MaxBytes: int64(^uint64(0) >> 1)}); err == nil {
+		t.Fatal("expected maximum int64 response limit to be rejected")
+	}
+}
+
+func TestRPCErrorMessageIsTruncated(t *testing.T) {
+	message := strings.Repeat("x", maxErrorMessageBytes+100)
+	got := (&RPCError{Code: 1, Message: message}).Error()
+	if len(got) > len("aria2 RPC error 1: ")+maxErrorMessageBytes+len("…") {
+		t.Fatalf("RPC error message was not bounded: %d bytes", len(got))
+	}
+	if !strings.HasSuffix(got, "…") {
+		t.Fatalf("expected truncation marker, got %q", got[len(got)-10:])
+	}
+}
+
+func TestHTTPErrorBodyIsTruncated(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte(strings.Repeat("x", maxErrorMessageBytes+100)))
+	}))
+	defer server.Close()
+	client, err := New(Config{URL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = client.TellActive(context.Background())
+	if err == nil {
+		t.Fatal("expected HTTP status error")
+	}
+	if !strings.HasSuffix(err.Error(), "…") {
+		t.Fatalf("expected bounded HTTP error body, got %q", err)
+	}
 }
 
 func TestGetPeersRequiresGID(t *testing.T) {
