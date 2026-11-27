@@ -92,15 +92,10 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	var info target.Info
-	// Read-only monitoring uses only aria2 JSON-RPC. Resolve the systemd
-	// target only when an operation will actually manage nftables.
-	if !(*monitorMode && !*monitorBlock) {
-		info, err = target.Resolve(ctx, cfg)
-		if err != nil {
-			fmt.Fprintln(os.Stderr, "aria2b:", err)
-			os.Exit(2)
-		}
+	info, err := resolveTargetForOperation(ctx, cfg, *monitorMode, *monitorBlock)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "aria2b:", err)
+		os.Exit(2)
 	}
 
 	if *installNFT || *replaceNFT {
@@ -248,6 +243,15 @@ type operationFlags struct {
 // validateOperationFlags rejects ambiguous combinations before any host state
 // is inspected or modified. Printing both nftables and systemd configuration is
 // intentionally allowed because they form one installation workflow.
+func resolveTargetForOperation(ctx context.Context, cfg target.Config, monitorMode, monitorBlock bool) (target.Info, error) {
+	// Read-only monitoring uses only aria2 JSON-RPC. It does not need a
+	// systemd target; nftables target resolution is required only for blocking.
+	if monitorMode && !monitorBlock {
+		return target.Info{}, nil
+	}
+	return target.Resolve(ctx, cfg)
+}
+
 func validateOperationFlags(f operationFlags) error {
 	if f.installNFT && f.replaceNFT {
 		return fmt.Errorf("--install-nft and --replace-nft are mutually exclusive")
