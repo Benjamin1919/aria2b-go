@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/Benjamin1919/aria2b-go/internal/nftables"
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
 
@@ -16,6 +17,8 @@ func main() {
 		unit       = flag.String("systemd-unit", "aria2.service", "systemd unit to target in cgroupv2 mode")
 		uid        = flag.Int("uid", -1, "socket owner UID (required in uid mode)")
 		check      = flag.Bool("check", false, "run target preflight checks and exit")
+		printNFT   = flag.Bool("print-nft", false, "print initial nftables table configuration")
+		printDropIn = flag.Bool("print-systemd-dropin", false, "print the systemd service drop-in for NFTSet")
 	)
 	flag.Parse()
 
@@ -29,6 +32,32 @@ func main() {
 		os.Exit(2)
 	}
 
+	if info.Mode == target.ModeCgroupV2 && (*printNFT || *printDropIn) {
+		level, err := nftables.CgroupLevel(info.CgroupPath)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", err)
+			os.Exit(2)
+		}
+		nftCfg := nftables.DefaultConfig(level)
+		if *printNFT {
+			output, err := nftables.RenderNFT(nftCfg)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "aria2b:", err)
+				os.Exit(2)
+			}
+			fmt.Print(output)
+		}
+		if *printDropIn {
+			output, err := nftables.RenderSystemdDropIn(nftCfg)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "aria2b:", err)
+				os.Exit(2)
+			}
+			fmt.Print(output)
+		}
+		return
+	}
+
 	if *check {
 		fmt.Printf("target check passed: mode=%s", info.Mode)
 		if info.Mode == target.ModeCgroupV2 {
@@ -40,6 +69,6 @@ func main() {
 		return
 	}
 
-	fmt.Fprintln(os.Stderr, "aria2b: target preflight passed; firewall/RPC engine is not implemented yet")
+	fmt.Fprintln(os.Stderr, "aria2b: target preflight passed; runtime firewall/RPC engine is not implemented yet")
 	os.Exit(1)
 }
