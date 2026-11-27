@@ -96,7 +96,7 @@ if [[ "${removed}" -ne 1 ]]; then
   nft list set inet "${table}" "${set_name}" >&2 || true
   exit 1
 fi
-echo "PASS: systemd removed the cgroup ID after stopping the service."
+echo "PASS: systemd removed the cgroup path after stopping the service."
 
 systemctl start "${unit}.service"
 control_group="$(systemctl show --property=ControlGroup --value "${unit}.service")"
@@ -107,4 +107,4 @@ if ! contains_cgroup_path "${cgroup_element}"; then
   nft list set inet "${table}" "${set_name}" >&2 || true
   exit 1
 fi
-echo "PASS: systemd restored the cgroup ID after restarting the service."
+echo "PASS: systemd restored the cgroup path after restarting the service."
