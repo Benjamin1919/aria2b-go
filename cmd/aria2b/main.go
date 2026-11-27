@@ -86,6 +86,10 @@ func main() {
 		os.Exit(2)
 	}
 	if *monitorMode {
+		if *monitorBlock && *monitorTTL <= 0 {
+			fmt.Fprintln(os.Stderr, "aria2b: --monitor-block-ttl must be positive")
+			os.Exit(2)
+		}
 		rpcClient, err := aria2rpc.New(aria2rpc.Config{URL: *rpcURL, Secret: *rpcSecret})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "aria2b:", err)
@@ -204,7 +208,7 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 				if err := encoder.Encode(finding); err != nil {
 					return err
 				}
-				if block {
+				if block && finding.BlockEligible {
 					ip := net.ParseIP(finding.IP)
 					if ip == nil {
 						fmt.Fprintf(os.Stderr, "aria2b: invalid peer IP %q\n", finding.IP)
