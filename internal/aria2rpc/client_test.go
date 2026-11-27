@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"testing"
+	"testing"\n\t"unicode/utf8"
 )
 
 func TestTellActiveAddsTokenAndDecodes(t *testing.T) {
@@ -127,5 +127,19 @@ func TestRPCClientDoesNotFollowRedirect(t *testing.T) {
 	}
 	if destinationCalled {
 		t.Fatal("RPC client followed redirect and forwarded request")
+	}
+}
+
+func TestTruncateMessagePreservesUTF8(t *testing.T) {
+	message := strings.Repeat("界", maxErrorMessageBytes)
+	got := truncateMessage(message)
+	if !strings.HasSuffix(got, "…") {
+		t.Fatalf("expected truncation marker, got %q", got[len(got)-10:])
+	}
+	if !utf8.ValidString(got) {
+		t.Fatal("truncated message is not valid UTF-8")
+	}
+	if len(got) > maxErrorMessageBytes+len("…") {
+		t.Fatalf("truncated message exceeds byte limit: %d", len(got))
 	}
 }
