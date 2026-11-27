@@ -3,6 +3,15 @@ package main
 import (
 	"strings"
 	"testing"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"time"
+
+	"github.com/Benjamin1919/aria2b-go/internal/aria2rpc"
+	"github.com/Benjamin1919/aria2b-go/internal/monitor"
+	"github.com/Benjamin1919/aria2b-go/internal/nftables"
 
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
@@ -41,5 +50,103 @@ func TestNftConfigForTargetRejectsInvalidCgroup(t *testing.T) {
 	_, err := nftConfigForTarget(target.Info{Mode: target.ModeCgroupV2, CgroupPath: "/"})
 	if err == nil {
 		t.Fatal("expected invalid cgroup path error")
+	}
+}
+
+
+func TestRunMonitorContinuesAfterIndividualPeerRequestFailure(t *testing.T) {
+	secondPeerRequest := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			ID     uint64        `json:"id"`
+			Method string        `json:"method"`
+			Params []interface{} `json:"params"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode request: %v", err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch request.Method {
+		case "aria2.tellActive":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"jsonrpc": "2.0", "id": request.ID,
+				"result": []map[string]string{{"gid": "first"}, {"gid": "second"}},
+			})
+		case "aria2.getPeers":
+			gid := request.Params[0].(string)
+			if gid == "first" {
+				http.Error(w, "temporary failure", http.StatusBadGateway)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"jsonrpc": "2.0", "id": request.ID, "result": []interface{}{},
+			})
+			secondPeerRequest <- struct{}{}
+		default:
+			t.Errorf("unexpected RPC method %q", request.Method)
+		}
+	}))
+	defer server.Close()
+
+	client, err := aria2rpc.New(aria2rpc.Config{URL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- runMonitor(ctx, client, monitor.NewTracker(monitor.DefaultPolicy()), nftables.Manager{}, false, time.Hour, time.Hour)
+	}()
+
+	select {
+	case <-secondPeerRequest:
+	case <-time.After(2 * time.Second):
+		cancel()
+		t.Fatal("monitor did not continue to the second GID after the first request failed")
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("runMonitor returned error after cancellation: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("monitor did not stop after cancellation")
+	}
+}
+
+func TestRunMonitorStopsWhenRPCRequestIsCanceled(t *testing.T) {
+	requestStarted := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		close(requestStarted)
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	client, err := aria2rpc.New(aria2rpc.Config{URL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- runMonitor(ctx, client, monitor.NewTracker(monitor.DefaultPolicy()), nftables.Manager{}, false, time.Hour, time.Hour)
+	}()
+
+	select {
+	case <-requestStarted:
+		cancel()
+	case <-time.After(2 * time.Second):
+		cancel()
+		t.Fatal("monitor did not start its initial RPC request")
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("runMonitor returned error after cancellation: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("monitor did not stop after its RPC request was canceled")
 	}
 }
