@@ -6,7 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"testing"\n\t"unicode/utf8"
+	"testing"
+	"unicode/utf8"
 )
 
 func TestTellActiveAddsTokenAndDecodes(t *testing.T) {
