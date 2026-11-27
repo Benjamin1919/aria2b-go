@@ -44,6 +44,7 @@ type peerState struct {
 	estimatedUploaded uint64
 	noDownloadCount   int
 	reported          bool
+	blockReported     bool
 }
 
 type Tracker struct {
