@@ -106,28 +106,6 @@ These defaults are conservative starting points and can still produce false
 positives; review findings before enabling automatic blocking. Blocking is by IP,
 so it can affect other peers sharing that address.
 
-## Peer monitor
-
-Run the peer monitor in the foreground:
-
-```sh
-ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor --systemd-unit aria2.service
-```
-
-By default it reports findings as JSON Lines and does not block. Enable timed
-nftables blocking explicitly:
-
-```sh
-ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor --monitor-block
-```
-
-The initial heuristic reports peer IDs containing the XL/XF markers, or peers
-whose estimated uploaded data reaches 64 MiB while their reported download
-speed remains zero for three consecutive samples at or above 16 KiB/s. Upload
-is estimated from sampled speed, not an exact byte counter. These are starting
-heuristics and can produce false positives; review findings before enabling
-automatic blocking. Blocking is by IP and can affect other peers sharing it.
-
 ## Timed IP block management
 
 ```sh
