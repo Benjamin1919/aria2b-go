@@ -186,3 +186,18 @@ func TestTrackerUploadEstimateSaturates(t *testing.T) {
 		t.Fatalf("expected saturated upload estimate, got %#v", state)
 	}
 }
+
+func TestTrackerCanonicalizesEquivalentIPv6Addresses(t *testing.T) {
+	tracker := NewTracker(Policy{StaleAfter: time.Minute})
+	now := time.Now()
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "2001:0db8:0:0:0:0:0:1", UploadSpeed: "10"}
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	peer.IP = "2001:db8::1"
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(time.Second))
+	if len(tracker.peers) != 1 {
+		t.Fatalf("equivalent IPv6 spellings should share one peer state, got %d", len(tracker.peers))
+	}
+	if tracker.peers[peerKey{gid: "gid", peerID: peer.PeerID, ip: "2001:db8::1"}] == nil {
+		t.Fatal("expected canonical IPv6 peer key")
+	}
+}
