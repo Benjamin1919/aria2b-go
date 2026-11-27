@@ -144,15 +144,12 @@ func main() {
 			fmt.Fprintln(os.Stderr, "aria2b:", err)
 			os.Exit(2)
 		}
-		level := 1
-		if info.Mode == target.ModeCgroupV2 {
-			level, err = nftables.CgroupLevel(info.CgroupPath)
-			if err != nil {
-				fmt.Fprintln(os.Stderr, "aria2b:", err)
-				os.Exit(2)
-			}
+		nftCfg, cfgErr := nftConfigForTarget(info)
+		if cfgErr != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", cfgErr)
+			os.Exit(2)
 		}
-		manager := nftables.Manager{Config: nftables.DefaultConfig(level)}
+		manager := nftables.Manager{Config: nftCfg}
 		runCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		policy := monitor.DefaultPolicy()
@@ -173,15 +170,12 @@ func main() {
 	}
 
 	if *blockIP != "" || *unblockIP != "" {
-		level := 1
-		if info.Mode == target.ModeCgroupV2 {
-			level, err = nftables.CgroupLevel(info.CgroupPath)
-			if err != nil {
-				fmt.Fprintln(os.Stderr, "aria2b:", err)
-				os.Exit(2)
-			}
+		nftCfg, cfgErr := nftConfigForTarget(info)
+		if cfgErr != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", cfgErr)
+			os.Exit(2)
 		}
-		manager := nftables.Manager{Config: nftables.DefaultConfig(level)}
+		manager := nftables.Manager{Config: nftCfg}
 		if *blockIP != "" {
 			ip := net.ParseIP(*blockIP)
 			if ip == nil {
@@ -315,4 +309,18 @@ func splitMarkers(value string) []string {
 		}
 	}
 	return markers
+}
+
+func nftConfigForTarget(info target.Info) (nftables.Config, error) {
+	if info.Mode == target.ModeUID {
+		if info.UID < 0 || uint64(info.UID) > uint64(^uint32(0)) {
+			return nftables.Config{}, fmt.Errorf("UID is outside nftables' supported range")
+		}
+		return nftables.DefaultUIDConfig(uint32(info.UID)), nil
+	}
+	level, err := nftables.CgroupLevel(info.CgroupPath)
+	if err != nil {
+		return nftables.Config{}, err
+	}
+	return nftables.DefaultConfig(level), nil
 }
