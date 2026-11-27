@@ -66,3 +66,17 @@ func TestMarkerFindingDoesNotSuppressLaterBlockEvidence(t *testing.T) {
 		t.Fatalf("later sustained evidence should be block-eligible: %#v", second)
 	}
 }
+
+func TestTrackerPrunesStalePeerWhenNoPeersObserved(t *testing.T) {
+	tracker := NewTracker(Policy{StaleAfter: time.Minute})
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.10"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	if len(tracker.peers) != 1 {
+		t.Fatalf("expected one tracked peer, got %d", len(tracker.peers))
+	}
+	tracker.Prune(now.Add(2 * time.Minute))
+	if len(tracker.peers) != 0 {
+		t.Fatalf("expected stale peer to be removed, got %d", len(tracker.peers))
+	}
+}
