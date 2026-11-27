@@ -16,6 +16,7 @@ type Config struct {
 	BlockedIPv4 string
 	BlockedIPv6 string
 	CgroupLevel int
+	UID         *uint32
 }
 
 func DefaultConfig(level int) Config {
@@ -25,6 +26,15 @@ func DefaultConfig(level int) Config {
 		BlockedIPv4: "blocked_ipv4",
 		BlockedIPv6: "blocked_ipv6",
 		CgroupLevel: level,
+		UID:         nil,
+	}
+}
+
+func DefaultUIDConfig(uid uint32) Config {
+	return Config{
+		Table: "aria2b", CgroupSet: "aria2_cgroup",
+		BlockedIPv4: "blocked_ipv4", BlockedIPv6: "blocked_ipv6",
+		UID: &uid,
 	}
 }
 
@@ -37,8 +47,8 @@ func (c Config) Validate() error {
 			return fmt.Errorf("invalid nftables %s name %q", label, name)
 		}
 	}
-	if c.CgroupLevel < 1 {
-		return errors.New("cgroup level must be >= 1")
+	if c.UID == nil && c.CgroupLevel < 1 {
+		return errors.New("cgroup level must be >= 1 in cgroup mode")
 	}
 	if c.BlockedIPv4 == c.BlockedIPv6 || c.CgroupSet == c.BlockedIPv4 || c.CgroupSet == c.BlockedIPv6 {
 		return errors.New("nftables set names must be distinct")
@@ -55,12 +65,19 @@ func RenderNFT(c Config) (string, error) {
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "table inet %s {\n", c.Table)
-	fmt.Fprintf(&b, "    set %s {\n        type cgroupsv2\n    }\n", c.CgroupSet)
+	if c.UID == nil {
+		fmt.Fprintf(&b, "    set %s {\n        type cgroupsv2\n    }\n", c.CgroupSet)
+	}
 	fmt.Fprintf(&b, "    set %s {\n        type ipv4_addr\n        flags timeout\n        timeout 1h\n    }\n", c.BlockedIPv4)
 	fmt.Fprintf(&b, "    set %s {\n        type ipv6_addr\n        flags timeout\n        timeout 1h\n    }\n", c.BlockedIPv6)
 	b.WriteString("    chain output {\n        type filter hook output priority filter; policy accept;\n")
-	fmt.Fprintf(&b, "        socket cgroupv2 level %d @%s ip daddr @%s drop\n", c.CgroupLevel, c.CgroupSet, c.BlockedIPv4)
-	fmt.Fprintf(&b, "        socket cgroupv2 level %d @%s ip6 daddr @%s drop\n", c.CgroupLevel, c.CgroupSet, c.BlockedIPv6)
+	if c.UID != nil {
+		fmt.Fprintf(&b, "        meta skuid %d ip daddr @%s drop\n", *c.UID, c.BlockedIPv4)
+		fmt.Fprintf(&b, "        meta skuid %d ip6 daddr @%s drop\n", *c.UID, c.BlockedIPv6)
+	} else {
+		fmt.Fprintf(&b, "        socket cgroupv2 level %d @%s ip daddr @%s drop\n", c.CgroupLevel, c.CgroupSet, c.BlockedIPv4)
+		fmt.Fprintf(&b, "        socket cgroupv2 level %d @%s ip6 daddr @%s drop\n", c.CgroupLevel, c.CgroupSet, c.BlockedIPv6)
+	}
 	b.WriteString("    }\n}\n")
 	return b.String(), nil
 }
@@ -70,6 +87,9 @@ func RenderNFT(c Config) (string, error) {
 func RenderSystemdDropIn(c Config) (string, error) {
 	if err := c.Validate(); err != nil {
 		return "", err
+	}
+	if c.UID != nil {
+		return "", errors.New("systemd NFTSet drop-in is only available in cgroup mode")
 	}
 	return fmt.Sprintf("[Service]\nNFTSet=cgroup:inet:%s:%s\n", c.Table, c.CgroupSet), nil
 }
