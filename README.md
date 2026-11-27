@@ -48,8 +48,10 @@ sudo ./aria2b --print-systemd-dropin --systemd-unit aria2.service
 The table creates a dynamic cgroup set and IPv4/IPv6 timed block sets. Each
 blocked-address set is capped at 65,536 entries to bound kernel memory use;
 when a set is full, new block attempts fail and are logged rather than growing
-the set without limit. Expired entries are reclaimed by nftables garbage
-collection. The generated table is intended for a first installation when `inet aria2b` does not exist. Review
+the set without limit. Expired entries are reclaimed asynchronously by
+nftables garbage collection, so a full set can temporarily reject new entries
+even after some element timeouts have elapsed. The generated table is intended
+for a first installation when `inet aria2b` does not exist. Review
 before applying. The drop-in uses systemd `NFTSet=` (systemd v255+) to keep the
 cgroup ID synchronized across service restarts. Install the table first, then
 install the drop-in, run `systemctl daemon-reload`, and restart aria2. This
