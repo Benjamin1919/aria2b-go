@@ -57,3 +57,38 @@ func TestGetPeersRequiresGID(t *testing.T) {
 		t.Fatal("expected empty GID error")
 	}
 }
+
+func TestNewRejectsUnsafeRPCURLs(t *testing.T) {
+	for _, endpoint := range []string{
+		"file:///tmp/rpc",
+		"http:///jsonrpc",
+		"https://user:pass@example.test/jsonrpc",
+		"http://localhost/jsonrpc#fragment",
+	} {
+		if _, err := New(Config{URL: endpoint}); err == nil {
+			t.Errorf("New(%q) expected error", endpoint)
+		}
+	}
+}
+
+func TestRPCClientDoesNotFollowRedirect(t *testing.T) {
+	var destinationCalled bool
+	destination := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		destinationCalled = true
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"jsonrpc":"2.0","id":1,"result":[]interface{}{}})
+	}))
+	defer destination.Close()
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, destination.URL, http.StatusTemporaryRedirect)
+	}))
+	defer source.Close()
+
+	client, err := New(Config{URL: source.URL, Secret: "secret"})
+	if err != nil { t.Fatal(err) }
+	if _, err := client.TellActive(context.Background()); err == nil {
+		t.Fatal("expected redirect response to be treated as HTTP error")
+	}
+	if destinationCalled {
+		t.Fatal("RPC client followed redirect and forwarded request")
+	}
+}
