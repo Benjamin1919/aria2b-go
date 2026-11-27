@@ -8,7 +8,7 @@ The project is in pre-release hardening. Core functionality and automated
 Linux CI coverage are in place, including Go tests, race detection, static
 analysis, nftables kernel validation, and systemd `NFTSet=` lifecycle checks.
 A release is not considered ready until the target host has also passed the
-documented real-traffic isolation checks. In particular, verify that aria2's
+documented real-traffic isolation checks. See [Host traffic-isolation validation](docs/host-traffic-validation.md) for the staged test and rollback procedure. In particular, verify that aria2's
 IPv4 and IPv6 egress is matched and blocked as intended, that service restart
 updates the cgroup selector, and that unrelated host traffic remains unaffected.
 
