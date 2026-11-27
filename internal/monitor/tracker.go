@@ -47,6 +47,7 @@ type peerState struct {
 	noDownloadCount   int
 	reported          bool
 	blockReported     bool
+	blockRetryAt      time.Time
 }
 
 type peerKey struct {
@@ -123,6 +124,11 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 			reason = "sustained-upload-without-download"
 			blockEligible = true
 		}
+		if blockEligible && state.blockReported && !state.blockRetryAt.IsZero() && !now.Before(state.blockRetryAt) {
+			// The nftables timeout has elapsed; allow the still-present peer to be blocked again.
+			state.blockReported = false
+			state.blockRetryAt = time.Time{}
+		}
 		if reason != "" && (!state.reported || (blockEligible && !state.blockReported)) {
 			state.reported = true
 			if blockEligible {
@@ -139,9 +145,21 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 	return findings
 }
 
+// BlockSucceeded schedules another report when the nftables timeout expires,
+// allowing a continuously connected peer to be blocked again.
+func (t *Tracker) BlockSucceeded(f Finding, now time.Time, ttl time.Duration) {
+	if t == nil || t.peers == nil || !f.BlockEligible {
+		return
+	}
+	key := peerKey{gid: f.GID, peerID: f.PeerID, ip: f.IP, port: f.Port}
+	if state := t.peers[key]; state != nil {
+		state.blockReported = true
+		state.blockRetryAt = now.Add(ttl)
+	}
+}
+
 // BlockFailed makes a block-eligible peer reportable again after nftables
-// rejects a block attempt. A successful block remains suppressed until the
-// peer state expires.
+// rejects a block attempt.
 func (t *Tracker) BlockFailed(f Finding) {
 	if t == nil || t.peers == nil || !f.BlockEligible {
 		return
@@ -150,6 +168,7 @@ func (t *Tracker) BlockFailed(f Finding) {
 	if state := t.peers[key]; state != nil {
 		state.reported = false
 		state.blockReported = false
+		state.blockRetryAt = time.Time{}
 	}
 }
 
