@@ -144,3 +144,18 @@ func TestTruncateMessagePreservesUTF8(t *testing.T) {
 		t.Fatalf("truncated message exceeds byte limit: %d", len(got))
 	}
 }
+
+func TestRPCResponseSizeLimit(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(strings.Repeat("x", 128)))
+	}))
+	defer server.Close()
+
+	client, err := New(Config{URL: server.URL, MaxBytes: 32})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.TellActive(context.Background()); err == nil || !strings.Contains(err.Error(), "exceeds 32 bytes") {
+		t.Fatalf("expected response size limit error, got %v", err)
+	}
+}
