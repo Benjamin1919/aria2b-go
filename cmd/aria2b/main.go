@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/Benjamin1919/aria2b-go/internal/aria2rpc"
-	"github.com/Benjamin1919/aria2b-go/internal/nftables"
+	"github.com/Benjamin1919/aria2b-go/internal/monitor"\n\t"github.com/Benjamin1919/aria2b-go/internal/nftables"
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
 
@@ -28,7 +28,7 @@ func main() {
 		rpcURL      = flag.String("rpc-url", "http://127.0.0.1:6800/jsonrpc", "aria2 JSON-RPC endpoint")
 		rpcSecret   = flag.String("rpc-secret", os.Getenv("ARIA2_RPC_SECRET"), "aria2 RPC secret (or ARIA2_RPC_SECRET environment variable)")
 		rpcActive   = flag.Bool("rpc-list-active", false, "list active aria2 downloads via JSON-RPC")
-		rpcPeersGID = flag.String("rpc-peers", "", "list peers for the specified aria2 GID via JSON-RPC")
+		rpcPeersGID = flag.String("rpc-peers", "", "list peers for the specified aria2 GID via JSON-RPC")\n\t\tmonitorMode = flag.Bool("monitor", false, "continuously scan aria2 peers every five seconds")\n\t\tmonitorBlock = flag.Bool("monitor-block", false, "automatically timed-block peers reported suspicious by --monitor")\n\t\tmonitorTTL = flag.Duration("monitor-block-ttl", 24*time.Hour, "block duration for peers flagged by --monitor")
 	)
 	flag.Parse()
 
@@ -73,7 +73,31 @@ func main() {
 		os.Exit(2)
 	}
 
-	if (*blockIP != "" && *unblockIP != "") || (*blockIP != "" && *check) || (*unblockIP != "" && *check) {
+	if *monitorMode && (*check || *blockIP != "" || *unblockIP != "" || *printNFT || *printDropIn) {\n\t\tfmt.Fprintln(os.Stderr, "aria2b: --monitor cannot be combined with preflight, nft output, or manual block commands")\n\t\tos.Exit(2)\n\t}
+	if *monitorMode {
+		rpcClient, err := aria2rpc.New(aria2rpc.Config{URL: *rpcURL, Secret: *rpcSecret})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", err)
+			os.Exit(2)
+		}
+		level := 1
+		if info.Mode == target.ModeCgroupV2 {
+			level, err = nftables.CgroupLevel(info.CgroupPath)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "aria2b:", err)
+				os.Exit(2)
+			}
+		}
+		manager := nftables.Manager{Config: nftables.DefaultConfig(level)}
+		runCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		if err := runMonitor(runCtx, rpcClient, monitor.NewTracker(monitor.DefaultPolicy()), manager, *monitorBlock, *monitorTTL); err != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", err)
+			os.Exit(1)
+		}
+		return
+	}
+\n\tif (*blockIP != "" && *unblockIP != "") || (*blockIP != "" && *check) || (*unblockIP != "" && *check) {
 		fmt.Fprintln(os.Stderr, "aria2b: --block-ip, --unblock-ip, and --check cannot be combined in this way")
 		os.Exit(2)
 	}
@@ -147,6 +171,54 @@ func main() {
 		return
 	}
 
-	fmt.Fprintln(os.Stderr, "aria2b: target preflight passed; automatic peer scanning and blocking are not implemented yet")
+	fmt.Fprintln(os.Stderr, "aria2b: target preflight passed; use --monitor to scan aria2 peers")
 	os.Exit(1)
+}
+
+func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.Tracker, manager nftables.Manager, block bool, ttl time.Duration) error {
+	encoder := json.NewEncoder(os.Stdout)
+	scan := func() error {
+		active, err := client.TellActive(ctx)
+		if err != nil {
+			return err
+		}
+		for _, download := range active {
+			peers, err := client.GetPeers(ctx, download.GID)
+			if err != nil {
+				fmt.Fprintf(os.Stderr, "aria2b: getPeers gid=%s: %v\\n", download.GID, err)
+				continue
+			}
+			for _, finding := range tracker.Observe(download.GID, peers, time.Now()) {
+				if err := encoder.Encode(finding); err != nil {
+					return err
+				}
+				if block {
+					ip := net.ParseIP(finding.IP)
+					if ip == nil {
+						fmt.Fprintf(os.Stderr, "aria2b: invalid peer IP %q\\n", finding.IP)
+						continue
+					}
+					if err := manager.Block(ctx, ip, ttl); err != nil {
+						fmt.Fprintf(os.Stderr, "aria2b: block peer %s: %v\\n", finding.IP, err)
+					}
+				}
+			}
+		}
+		return nil
+	}
+	if err := scan(); err != nil && ctx.Err() == nil {
+		return err
+	}
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+			if err := scan(); err != nil && ctx.Err() == nil {
+				fmt.Fprintln(os.Stderr, "aria2b: scan:", err)
+			}
+		}
+	}
 }
