@@ -29,8 +29,8 @@ unit_file="/run/systemd/system/${unit}.service"
 
 contains_cgroup_path() {
   local expected="$1"
-  nft list set inet "${table}" "${set_name}" 2>/dev/null |
-    grep -Fq "\"${expected}\""
+  nft list set inet "${table}" "${set_name}" 2>&1 |
+    grep -F "${expected}" >/dev/null
 }
 
 cleanup() {
