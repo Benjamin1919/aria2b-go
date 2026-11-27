@@ -27,10 +27,10 @@ set_name="cgroup_ids"
 unit="aria2b-nftset-ci-$$"
 unit_file="/run/systemd/system/${unit}.service"
 
-contains_cgroup_id() {
+contains_cgroup_path() {
   local expected="$1"
   nft list set inet "${table}" "${set_name}" 2>/dev/null |
-    grep -Eq "(^|[^0-9])${expected}([^0-9]|$)"
+    grep -Fq "\""${expected}"\""
 }
 
 cleanup() {
@@ -74,25 +74,25 @@ if [[ ! -d "${cgroup_path}" ]]; then
   exit 1
 fi
 
-cgroup_id="$(stat -c '%i' "${cgroup_path}")"
-if ! contains_cgroup_id "${cgroup_id}"; then
-  echo "systemd did not add cgroup ID ${cgroup_id} to nftables set ${table}:${set_name}." >&2
+cgroup_element="${control_group#/}"
+if ! contains_cgroup_path "${cgroup_element}"; then
+  echo "systemd did not add cgroup path ${cgroup_element} to nftables set ${table}:${set_name}." >&2
   nft list set inet "${table}" "${set_name}" >&2 || true
   exit 1
 fi
-echo "PASS: systemd added cgroup ID ${cgroup_id} to nftables."
+echo "PASS: systemd added cgroup path ${cgroup_element} to nftables."
 
 systemctl stop "${unit}.service"
 removed=0
 for _ in $(seq 1 50); do
-  if ! contains_cgroup_id "${cgroup_id}"; then
+  if ! contains_cgroup_path "${cgroup_element}"; then
     removed=1
     break
   fi
   sleep 0.1
 done
 if [[ "${removed}" -ne 1 ]]; then
-  echo "systemd did not remove cgroup ID ${cgroup_id} after stopping the unit." >&2
+  echo "systemd did not remove cgroup path ${cgroup_element} after stopping the unit." >&2
   nft list set inet "${table}" "${set_name}" >&2 || true
   exit 1
 fi
@@ -101,9 +101,9 @@ echo "PASS: systemd removed the cgroup ID after stopping the service."
 systemctl start "${unit}.service"
 control_group="$(systemctl show --property=ControlGroup --value "${unit}.service")"
 cgroup_path="/sys/fs/cgroup${control_group}"
-cgroup_id="$(stat -c '%i' "${cgroup_path}")"
-if ! contains_cgroup_id "${cgroup_id}"; then
-  echo "systemd did not restore cgroup ID ${cgroup_id} after restarting the service." >&2
+cgroup_element="${control_group#/}"
+if ! contains_cgroup_path "${cgroup_element}"; then
+  echo "systemd did not restore cgroup path ${cgroup_element} after restarting the service." >&2
   nft list set inet "${table}" "${set_name}" >&2 || true
   exit 1
 fi
