@@ -78,3 +78,23 @@ func TestNFTDurationMaxDurationDoesNotOverflow(t *testing.T) {
 		t.Fatalf("nftDuration(max) = %q, want 9223372037s", got)
 	}
 }
+
+func TestManagerRejectsMalformedIPValues(t *testing.T) {
+	fake := &fakeExecutor{}
+	m := Manager{Config: DefaultConfig(2), Exec: fake}
+	for _, ip := range []net.IP{
+		net.IP{192, 0, 2},
+		net.IP{0, 1, 2, 3, 4, 5},
+		net.IP{0xff, 0xff, 0xff},
+	} {
+		if err := m.Block(context.Background(), ip, time.Minute); err == nil {
+			t.Errorf("Block(%v) expected invalid IP error", []byte(ip))
+		}
+		if err := m.Unblock(context.Background(), ip); err == nil {
+			t.Errorf("Unblock(%v) expected invalid IP error", []byte(ip))
+		}
+	}
+	if fake.input != "" {
+		t.Fatalf("nft must not run for malformed IP values, got %q", fake.input)
+	}
+}
