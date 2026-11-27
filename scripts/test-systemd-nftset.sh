@@ -16,7 +16,7 @@ if ! command -v systemctl >/dev/null 2>&1 || ! systemctl show-environment >/dev/
   exit 1
 fi
 
-systemd_version="$(systemd --version | awk 'NR == 1 { print $2 }')"
+systemd_version="$(systemd --version | awk 'NR == 1 { print $2 }' | cut -d. -f1)"
 if [[ -z "${systemd_version}" || "${systemd_version}" -lt 255 ]]; then
   echo "SKIP: systemd NFTSet requires systemd v255 or later (found ${systemd_version:-unknown})."
   exit 0
