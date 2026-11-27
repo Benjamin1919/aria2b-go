@@ -94,6 +94,35 @@ func TestTrackerRetriesAfterBlockFailure(t *testing.T) {
 	}
 }
 
+
+func TestTrackerReblocksPeerAfterSuccessfulBlockExpires(t *testing.T) {
+	policy := Policy{
+		ClientMarkers: []string{},
+		MinEstimatedUpload: 100,
+		MinUploadSpeed: 10,
+		NoDownloadSamples: 2,
+		StaleAfter: time.Minute,
+	}
+	tracker := NewTracker(policy)
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.21", UploadSpeed: "20", DownloadSpeed: "0"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	findings := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second))
+	if len(findings) != 1 || !findings[0].BlockEligible {
+		t.Fatalf("expected initial block-eligible finding, got %#v", findings)
+	}
+
+	blockedAt := now.Add(5 * time.Second)
+	tracker.BlockSucceeded(findings[0], blockedAt, 30*time.Second)
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, blockedAt.Add(29*time.Second)); len(got) != 0 {
+		t.Fatalf("peer should remain suppressed before block expiry, got %#v", got)
+	}
+	reblocked := tracker.Observe("gid", []aria2rpc.Peer{peer}, blockedAt.Add(30*time.Second))
+	if len(reblocked) != 1 || !reblocked[0].BlockEligible {
+		t.Fatalf("peer should become block-eligible after TTL expiry, got %#v", reblocked)
+	}
+}
+
 func TestTrackerPrunesStalePeerWhenNoPeersObserved(t *testing.T) {
 	tracker := NewTracker(Policy{StaleAfter: time.Minute})
 	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.10"}
