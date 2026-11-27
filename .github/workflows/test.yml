@@ -49,3 +49,15 @@ jobs:
         env:
           ARIA2B_NFT_INTEGRATION: "1"
         run: go test -v -timeout 2m ./internal/nftables -run '^TestNFTKernelValidation$'
+
+  systemd-nftset-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install nftables
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables
+      - name: Verify systemd NFTSet lifecycle
+        run: sudo bash scripts/test-systemd-nftset.sh
