@@ -20,7 +20,13 @@ The program never silently falls back from cgroup matching to UID matching.
 ```sh
 go build ./cmd/aria2b
 go test ./...
+./aria2b --version
 ```
+
+Release builds can inject the version, commit, and build timestamp through
+Go linker flags for the `main.version`, `main.commit`, and
+`main.buildDate` variables. Unreleased development builds report
+`dev` and `unknown` metadata.
 
 ## Preflight
 
