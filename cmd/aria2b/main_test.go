@@ -287,16 +287,18 @@ func TestRunMonitorDoesNotPruneWhenTellActiveFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tracker := monitor.NewTracker(monitor.Policy{StaleAfter: time.Minute})
-	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.41"}
+	tracker := monitor.NewTracker(monitor.Policy{ClientMarkers: []string{"XL"}, StaleAfter: time.Minute})
+	peer := aria2rpc.Peer{PeerID: "-XL0001-abcdefgh", IP: "192.0.2.41"}
 	old := time.Now().Add(-2 * time.Minute)
-	tracker.Observe("gid", []aria2rpc.Peer{peer}, old)
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, old); len(got) != 1 {
+		t.Fatalf("expected initial marker finding, got %#v", got)
+	}
 
 	err = runMonitor(context.Background(), client, tracker, nftables.Manager{}, false, time.Hour, time.Hour)
 	if err == nil {
 		t.Fatal("expected initial tellActive failure")
 	}
-	if len(tracker.peers) != 1 {
-		t.Fatalf("tellActive failure must preserve peer history, got %d tracked peers", len(tracker.peers))
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, time.Now()); len(got) != 0 {
+		t.Fatalf("tellActive failure must preserve peer history, got %#v", got)
 	}
 }
