@@ -5,7 +5,7 @@ type Download struct {
 	Status        string `json:"status"`
 	InfoHash      string `json:"infoHash"`
 	NumSeeders    string `json:"numSeeders"`
-	Connections   string `json:"connections"`
+	Connections    string `json:"connections"`
 	DownloadSpeed string `json:"downloadSpeed"`
 	UploadSpeed   string `json:"uploadSpeed"`
 }
@@ -20,5 +20,5 @@ type Peer struct {
 	DownloadSpeed string `json:"downloadSpeed"`
 	UploadSpeed   string `json:"uploadSpeed"`
 	Seeder        string `json:"seeder"`
-		Status        string `json:"status"`
+	Status        string `json:"status"`
 }
