@@ -67,3 +67,27 @@ func TestValidateRejectsDuplicateSetNames(t *testing.T) {
 		t.Fatal("expected duplicate set name error")
 	}
 }
+
+func TestRenderNFTUIDMode(t *testing.T) {
+	got, err := RenderNFT(DefaultUIDConfig(1001))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"meta skuid 1001 ip daddr @blocked_ipv4 drop",
+		"meta skuid 1001 ip6 daddr @blocked_ipv6 drop",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("rendered UID rules missing %q", want)
+		}
+	}
+	if strings.Contains(got, "type cgroupsv2") {
+		t.Fatal("UID mode should not create a cgroup set")
+	}
+}
+
+func TestRenderSystemdDropInRejectsUIDMode(t *testing.T) {
+	if _, err := RenderSystemdDropIn(DefaultUIDConfig(1001)); err == nil {
+		t.Fatal("expected UID mode to reject cgroup drop-in")
+	}
+}
