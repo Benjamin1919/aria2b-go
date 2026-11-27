@@ -2,29 +2,66 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"net"
 	"os"
 	"time"
 
+	"github.com/Benjamin1919/aria2b-go/internal/aria2rpc"
 	"github.com/Benjamin1919/aria2b-go/internal/nftables"
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
 
 func main() {
 	var (
-		mode       = flag.String("mode", "cgroupv2", "traffic selector: cgroupv2 or uid")
-		unit       = flag.String("systemd-unit", "aria2.service", "systemd unit to target in cgroupv2 mode")
-		uid        = flag.Int("uid", -1, "socket owner UID (required in uid mode)")
-		check      = flag.Bool("check", false, "run target preflight checks and exit")
+		mode        = flag.String("mode", "cgroupv2", "traffic selector: cgroupv2 or uid")
+		unit        = flag.String("systemd-unit", "aria2.service", "systemd unit to target in cgroupv2 mode")
+		uid         = flag.Int("uid", -1, "socket owner UID (required in uid mode)")
+		check       = flag.Bool("check", false, "run target preflight checks and exit")
 		printNFT    = flag.Bool("print-nft", false, "print initial nftables table configuration")
 		printDropIn = flag.Bool("print-systemd-dropin", false, "print the systemd service drop-in for NFTSet")
 		blockIP     = flag.String("block-ip", "", "add an IP address to the timed block set")
 		unblockIP   = flag.String("unblock-ip", "", "remove an IP address from the block set")
 		blockTTL    = flag.Duration("block-ttl", time.Hour, "block duration (used with --block-ip)")
+		rpcURL      = flag.String("rpc-url", "http://127.0.0.1:6800/jsonrpc", "aria2 JSON-RPC endpoint")
+		rpcSecret   = flag.String("rpc-secret", os.Getenv("ARIA2_RPC_SECRET"), "aria2 RPC secret (or ARIA2_RPC_SECRET environment variable)")
+		rpcActive   = flag.Bool("rpc-list-active", false, "list active aria2 downloads via JSON-RPC")
+		rpcPeersGID = flag.String("rpc-peers", "", "list peers for the specified aria2 GID via JSON-RPC")
 	)
 	flag.Parse()
+
+	if *rpcActive && *rpcPeersGID != "" {
+		fmt.Fprintln(os.Stderr, "aria2b: --rpc-list-active and --rpc-peers cannot be combined")
+		os.Exit(2)
+	}
+	if *rpcActive || *rpcPeersGID != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		client, err := aria2rpc.New(aria2rpc.Config{URL: *rpcURL, Secret: *rpcSecret})
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", err)
+			os.Exit(2)
+		}
+		var result interface{}
+		if *rpcActive {
+			result, err = client.TellActive(ctx)
+		} else {
+			result, err = client.GetPeers(ctx, *rpcPeersGID)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", err)
+			os.Exit(1)
+		}
+		enc := json.NewEncoder(os.Stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(result); err != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", err)
+			os.Exit(1)
+		}
+		return
+	}
 
 	cfg := target.Config{Mode: target.Mode(*mode), Unit: *unit, UID: *uid}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -110,6 +147,6 @@ func main() {
 		return
 	}
 
-	fmt.Fprintln(os.Stderr, "aria2b: target preflight passed; runtime firewall/RPC engine is not implemented yet")
+	fmt.Fprintln(os.Stderr, "aria2b: target preflight passed; automatic peer scanning and blocking are not implemented yet")
 	os.Exit(1)
 }
