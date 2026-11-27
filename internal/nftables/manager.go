@@ -56,7 +56,15 @@ func (m Manager) Block(ctx context.Context, address net.IP, ttl time.Duration) e
 	if err != nil {
 		return err
 	}
-	snippet := fmt.Sprintf("add element inet %s %s { %s timeout %s }\n", m.Config.Table, set, ip, nftDuration(ttl))
+	// nft -exist makes the first add idempotent when the element already
+	// exists. Delete and re-add in the same -f transaction to reset its TTL
+	// without exposing a gap where the address is absent from the set.
+	snippet := fmt.Sprintf(
+		"add element inet %s %s { %s }\ndelete element inet %s %s { %s }\nadd element inet %s %s { %s timeout %s }\n",
+		m.Config.Table, set, ip,
+		m.Config.Table, set, ip,
+		m.Config.Table, set, ip, nftDuration(ttl),
+	)
 	return m.run(ctx, snippet)
 }
 
