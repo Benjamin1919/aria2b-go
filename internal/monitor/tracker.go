@@ -106,7 +106,8 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 			state.reported = true
 			findings = append(findings, Finding{
 				GID: gid, PeerID: peer.PeerID, Client: client, IP: peer.IP,
-				Reason: reason, EstimatedUploaded: state.estimatedUploaded,\n\t\t\t\tBlockEligible: blockEligible,
+				Reason: reason, EstimatedUploaded: state.estimatedUploaded,
+				BlockEligible: blockEligible,
 			})
 		}
 	}
