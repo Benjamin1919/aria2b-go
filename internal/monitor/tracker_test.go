@@ -201,3 +201,19 @@ func TestTrackerCanonicalizesEquivalentIPv6Addresses(t *testing.T) {
 		t.Fatal("expected canonical IPv6 peer key")
 	}
 }
+
+func TestTrackerDistinguishesPeersByPortWhenPeerIDIsMissing(t *testing.T) {
+	tracker := NewTracker(Policy{StaleAfter: time.Minute})
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{
+		{IP: "192.0.2.20", Port: "51413", UploadSpeed: "10"},
+		{IP: "192.0.2.20", Port: "51414", UploadSpeed: "20"},
+	}, now)
+	if len(tracker.peers) != 2 {
+		t.Fatalf("peers sharing an IP but using different ports must have independent state, got %d", len(tracker.peers))
+	}
+	if tracker.peers[peerKey{gid: "gid", ip: "192.0.2.20", port: "51413"}] == nil ||
+		tracker.peers[peerKey{gid: "gid", ip: "192.0.2.20", port: "51414"}] == nil {
+		t.Fatal("expected both peer endpoints to be tracked independently")
+	}
+}
