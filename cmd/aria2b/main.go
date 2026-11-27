@@ -95,7 +95,8 @@ func main() {
 		if *monitorInterval <= 0 || *monitorNoDownloadSamples <= 0 || *monitorMinUpload == 0 || *monitorMinUploadSpeed == 0 {
 			fmt.Fprintln(os.Stderr, "aria2b: monitor thresholds and interval must be positive")
 			os.Exit(2)
-		}\n\t\tif *monitorBlock && *monitorTTL <= 0 {
+		}
+		if *monitorBlock && *monitorTTL <= 0 {
 			fmt.Fprintln(os.Stderr, "aria2b: --monitor-block-ttl must be positive")
 			os.Exit(2)
 		}
