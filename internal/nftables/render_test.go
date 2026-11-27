@@ -44,6 +44,23 @@ func TestRenderNFT(t *testing.T) {
 	}
 }
 
+func TestRenderNFTBoundsBothBlockedSets(t *testing.T) {
+	for name, cfg := range map[string]Config{
+		"cgroup": DefaultConfig(2),
+		"uid":    DefaultUIDConfig(1001),
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := RenderNFT(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if count := strings.Count(got, "size 65536"); count != 2 {
+				t.Fatalf("rendered %d bounded sets, want 2; ruleset:\n%s", count, got)
+			}
+		})
+	}
+}
+
 func TestRenderSystemdDropIn(t *testing.T) {
 	got, err := RenderSystemdDropIn(DefaultConfig(2))
 	if err != nil {
