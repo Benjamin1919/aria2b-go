@@ -248,17 +248,33 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 		// Expire stale peer state even when aria2 RPC is temporarily unavailable.
 		defer tracker.Prune(time.Now())
 
+		// Do not start another RPC or block operation once shutdown begins.
+		if ctx.Err() != nil {
+			return nil
+		}
 		active, err := client.TellActive(ctx)
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
 			return err
 		}
 		for _, download := range active {
+			if ctx.Err() != nil {
+				return nil
+			}
 			peers, err := client.GetPeers(ctx, download.GID)
 			if err != nil {
+				if ctx.Err() != nil {
+					return nil
+				}
 				fmt.Fprintf(os.Stderr, "aria2b: getPeers gid=%s: %v\n", download.GID, err)
 				continue
 			}
 			for _, finding := range tracker.Observe(download.GID, peers, time.Now()) {
+				if ctx.Err() != nil {
+					return nil
+				}
 				if err := encoder.Encode(finding); err != nil {
 					return err
 				}
@@ -270,6 +286,9 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 					}
 					if err := manager.Block(ctx, ip, ttl); err != nil {
 						tracker.BlockFailed(finding)
+						if ctx.Err() != nil {
+							return nil
+						}
 						fmt.Fprintf(os.Stderr, "aria2b: block peer %s: %v (will retry on a later scan)\n", finding.IP, err)
 					}
 				}
