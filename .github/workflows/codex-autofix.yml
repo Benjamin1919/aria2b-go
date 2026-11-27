@@ -43,7 +43,7 @@ jobs:
           output-file: "codex-summary.md"
           prompt: |
             The Go test workflow failed for commit ${{ github.event.workflow_run.head_sha }}.
-            Read the CI failure log at /tmp/ci-failure.log and inspect the repository.
+            Read the CI failure log at ${{ runner.temp }}/ci-failure.log and inspect the repository.
             Diagnose the actual failure, make the smallest correct source or test changes,
             and run the relevant checks. This is a Go project: run go test -timeout 2m ./...,
             go test -race -timeout 3m ./..., go vet ./..., and Linux amd64/arm64 builds
