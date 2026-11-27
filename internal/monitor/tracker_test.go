@@ -24,7 +24,7 @@ func TestTrackerReportsKnownMarkerOnce(t *testing.T) {
 func TestTrackerDetectsSustainedUploadWithoutDownload(t *testing.T) {
 	policy := Policy{
 		ClientMarkers: []string{"XL", "XF"},
-		MinEstimatedUpload: 100,
+		MinEstimatedUpload: 150,
 		MinUploadSpeed: 10,
 		NoDownloadSamples: 2,
 		StaleAfter: time.Minute,
