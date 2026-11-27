@@ -271,29 +271,17 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 				fmt.Fprintf(os.Stderr, "aria2b: getPeers gid=%s: %v\n", download.GID, err)
 				continue
 			}
-			for _, finding := range tracker.Observe(download.GID, peers, time.Now()) {
+			findings := tracker.Observe(download.GID, peers, time.Now())
+			for _, finding := range findings {
 				if ctx.Err() != nil {
 					return nil
 				}
 				if err := encoder.Encode(finding); err != nil {
 					return err
 				}
-				if block && finding.BlockEligible {
-					ip := net.ParseIP(finding.IP)
-					if ip == nil {
-						fmt.Fprintf(os.Stderr, "aria2b: invalid peer IP %q\n", finding.IP)
-						continue
-					}
-					if err := manager.Block(ctx, ip, ttl); err != nil {
-						tracker.BlockFailed(finding)
-						if ctx.Err() != nil {
-							return nil
-						}
-						fmt.Fprintf(os.Stderr, "aria2b: block peer %s: %v (will retry on a later scan)\n", finding.IP, err)
-					} else {
-						tracker.BlockSucceeded(finding, time.Now(), ttl)
-					}
-				}
+			}
+			if block {
+				blockFindings(ctx, tracker, manager, findings, ttl)
 			}
 		}
 		return nil
@@ -312,6 +300,42 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 				fmt.Fprintln(os.Stderr, "aria2b: scan:", err)
 			}
 		}
+	}
+}
+
+func blockFindings(ctx context.Context, tracker *monitor.Tracker, manager nftables.Manager, findings []monitor.Finding, ttl time.Duration) {
+	// One IP can appear in multiple GIDs or peer endpoints during a scan.
+	// Apply the nftables transaction once, then update every matching peer state.
+	results := make(map[string]error)
+	for _, finding := range findings {
+		if !finding.BlockEligible || ctx.Err() != nil {
+			continue
+		}
+		ip := net.ParseIP(finding.IP)
+		if ip == nil {
+			fmt.Fprintf(os.Stderr, "aria2b: invalid peer IP %q\n", finding.IP)
+			continue
+		}
+		key := ip.String()
+		if err, attempted := results[key]; attempted {
+			if err != nil {
+				tracker.BlockFailed(finding)
+			} else {
+				tracker.BlockSucceeded(finding, time.Now(), ttl)
+			}
+			continue
+		}
+		err := manager.Block(ctx, ip, ttl)
+		results[key] = err
+		if err != nil {
+			tracker.BlockFailed(finding)
+			if ctx.Err() != nil {
+				return
+			}
+			fmt.Fprintf(os.Stderr, "aria2b: block peer %s: %v (will retry on a later scan)\n", finding.IP, err)
+			continue
+		}
+		tracker.BlockSucceeded(finding, time.Now(), ttl)
 	}
 }
 
