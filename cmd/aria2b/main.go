@@ -33,7 +33,7 @@ func main() {
 		rpcSecret   = flag.String("rpc-secret", os.Getenv("ARIA2_RPC_SECRET"), "aria2 RPC secret (or ARIA2_RPC_SECRET environment variable)")
 		rpcActive   = flag.Bool("rpc-list-active", false, "list active aria2 downloads via JSON-RPC")
 		rpcPeersGID = flag.String("rpc-peers", "", "list peers for the specified aria2 GID via JSON-RPC")
-		monitorMode = flag.Bool("monitor", false, "continuously scan aria2 peers every five seconds")
+		monitorMode = flag.Bool("monitor", false, "continuously scan aria2 peers at the configured interval")
 		monitorBlock = flag.Bool("monitor-block", false, "automatically timed-block peers reported suspicious by --monitor")
 		monitorTTL = flag.Duration("monitor-block-ttl", 24*time.Hour, "block duration for peers flagged by --monitor")
 		monitorInterval = flag.Duration("monitor-interval", 5*time.Second, "peer scan interval")
