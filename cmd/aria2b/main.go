@@ -245,9 +245,6 @@ func main() {
 func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.Tracker, manager nftables.Manager, block bool, ttl, interval time.Duration) error {
 	encoder := json.NewEncoder(os.Stdout)
 	scan := func() error {
-		// Expire stale peer state even when aria2 RPC is temporarily unavailable.
-		defer tracker.Prune(time.Now())
-
 		// Do not start another RPC or block operation once shutdown begins.
 		if ctx.Err() != nil {
 			return nil
@@ -259,6 +256,9 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 			}
 			return err
 		}
+		// Preserve history for downloads whose peer query fails. A failed RPC
+		// call must not be interpreted as an empty peer list or a disconnect.
+		failedGIDs := make(map[string]struct{})
 		for _, download := range active {
 			if ctx.Err() != nil {
 				return nil
@@ -269,6 +269,7 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 					return nil
 				}
 				fmt.Fprintf(os.Stderr, "aria2b: getPeers gid=%s: %v\n", download.GID, err)
+				failedGIDs[download.GID] = struct{}{}
 				continue
 			}
 			findings := tracker.Observe(download.GID, peers, time.Now())
@@ -283,6 +284,11 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 			if block {
 				blockFindings(ctx, tracker, manager, findings, ttl)
 			}
+		}
+		// An interrupted or partially processed scan must not prune state:
+		// the remaining GIDs have not been checked yet.
+		if ctx.Err() == nil {
+			tracker.PruneExcept(time.Now(), failedGIDs)
 		}
 		return nil
 	}
