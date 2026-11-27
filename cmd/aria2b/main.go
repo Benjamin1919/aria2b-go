@@ -92,10 +92,15 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	info, err := target.Resolve(ctx, cfg)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "aria2b:", err)
-		os.Exit(2)
+	var info target.Info
+	// Read-only monitoring uses only aria2 JSON-RPC. Resolve the systemd
+	// target only when an operation will actually manage nftables.
+	if !(*monitorMode && !*monitorBlock) {
+		info, err = target.Resolve(ctx, cfg)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", err)
+			os.Exit(2)
+		}
 	}
 
 	if *installNFT || *replaceNFT {
@@ -122,12 +127,15 @@ func main() {
 			fmt.Fprintln(os.Stderr, "aria2b:", err)
 			os.Exit(2)
 		}
-		nftCfg, cfgErr := nftConfigForTarget(info)
-		if cfgErr != nil {
-			fmt.Fprintln(os.Stderr, "aria2b:", cfgErr)
-			os.Exit(2)
+		var manager nftables.Manager
+		if *monitorBlock {
+			nftCfg, cfgErr := nftConfigForTarget(info)
+			if cfgErr != nil {
+				fmt.Fprintln(os.Stderr, "aria2b:", cfgErr)
+				os.Exit(2)
+			}
+			manager = nftables.Manager{Config: nftCfg}
 		}
-		manager := nftables.Manager{Config: nftCfg}
 		runCtx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		policy := monitor.DefaultPolicy()
