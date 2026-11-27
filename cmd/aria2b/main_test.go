@@ -154,3 +154,77 @@ func TestRunMonitorStopsWhenRPCRequestIsCanceled(t *testing.T) {
 		t.Fatal("monitor did not stop after its RPC request was canceled")
 	}
 }
+
+func TestRunMonitorDoesNotStartNextRPCAfterCancellation(t *testing.T) {
+	firstPeerRequest := make(chan struct{})
+	secondPeerRequest := make(chan struct{}, 1)
+	releaseHandler := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			ID     uint64        `json:"id"`
+			Method string        `json:"method"`
+			Params []interface{} `json:"params"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("decode request: %v", err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch request.Method {
+		case "aria2.tellActive":
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"jsonrpc": "2.0", "id": request.ID,
+				"result": []map[string]string{{"gid": "first"}, {"gid": "second"}},
+			})
+		case "aria2.getPeers":
+			gid := request.Params[0].(string)
+			if gid == "first" {
+				close(firstPeerRequest)
+				<-releaseHandler
+				_ = json.NewEncoder(w).Encode(map[string]interface{}{
+					"jsonrpc": "2.0", "id": request.ID, "result": []interface{}{},
+				})
+				return
+			}
+			secondPeerRequest <- struct{}{}
+			_ = json.NewEncoder(w).Encode(map[string]interface{}{
+				"jsonrpc": "2.0", "id": request.ID, "result": []interface{}{},
+			})
+		default:
+			t.Errorf("unexpected RPC method %q", request.Method)
+		}
+	}))
+	defer server.Close()
+	defer close(releaseHandler)
+
+	client, err := aria2rpc.New(aria2rpc.Config{URL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		done <- runMonitor(ctx, client, monitor.NewTracker(monitor.DefaultPolicy()), nftables.Manager{}, false, time.Hour, time.Hour)
+	}()
+
+	select {
+	case <-firstPeerRequest:
+		cancel()
+	case <-time.After(2 * time.Second):
+		cancel()
+		t.Fatal("monitor did not start the first peer request")
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("runMonitor returned error after cancellation: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("monitor did not stop after the in-flight peer request was canceled")
+	}
+	select {
+	case <-secondPeerRequest:
+		t.Fatal("monitor started another peer request after cancellation")
+	case <-time.After(50 * time.Millisecond):
+	}
+}
