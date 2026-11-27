@@ -4,11 +4,9 @@ A Go implementation of aria2b for Linux, using nftables (no iptables).
 
 ## Status
 
-The project is in early development. It includes target preflight checks,
-nftables configuration rendering, timed IP-set management, and an aria2
-JSON-RPC client for inspecting active downloads and peers. The monitor polls
-peer lists every five seconds, tracks history, and reports suspected peers;
-automatic timed blocking is opt-in.
+The project is under active development. It currently includes target preflight
+checks, nftables rule rendering, timed IP-set management, an aria2 JSON-RPC
+client, peer history tracking, and an opt-in monitor/block workflow.
 
 ## Targeting modes
 
@@ -30,81 +28,74 @@ go test ./...
 sudo ./aria2b --check --systemd-unit aria2.service
 ```
 
-The preflight checks that the host uses cgroup v2 and that systemd reports a
-cgroup path for the requested unit. It does not modify the host.
+This checks cgroup v2 and the systemd unit's cgroup path without modifying the
+host.
 
-## Print nftables configuration
+## nftables configuration
+
+Print an initial nftables table:
 
 ```sh
 sudo ./aria2b --print-nft --systemd-unit aria2.service
 ```
 
-This prints an initial nftables table containing the dynamic cgroup set, IPv4
-and IPv6 blocked-address sets, and output-chain drop rules. Review the output
-before applying it. It is intended for first installation when the
-`inet aria2b` table does not already exist.
-
-Print the systemd drop-in separately:
+Print the systemd drop-in:
 
 ```sh
 sudo ./aria2b --print-systemd-dropin --systemd-unit aria2.service
 ```
 
-The drop-in uses systemd `NFTSet=` (systemd v255 or newer) to keep the service
-cgroup ID in sync with the nftables set across service restarts. Install the
-nftables table before enabling the drop-in, then run `systemctl daemon-reload`
-and restart the target service. This feature requires a system service, not a
-per-user systemd unit.
-
-The generated rules use `socket cgroupv2 level` to match the service cgroup.
-The level is derived from the unit's current cgroup path. The renderer does not
-apply rules automatically.
+The table creates a dynamic cgroup set and IPv4/IPv6 timed block sets. It is
+intended for a first installation when `inet aria2b` does not exist. Review
+before applying. The drop-in uses systemd `NFTSet=` (systemd v255+) to keep the
+cgroup ID synchronized across service restarts. Install the table first, then
+install the drop-in, run `systemctl daemon-reload`, and restart aria2. This
+requires a system service, not a per-user unit. Rules are rendered but not
+automatically installed.
 
 ## aria2 JSON-RPC inspection
 
-The RPC endpoint defaults to `http://127.0.0.1:6800/jsonrpc`. Configure the
-aria2 RPC secret through the `ARIA2_RPC_SECRET` environment variable; the
-secret is sent as the JSON-RPC `token:` parameter and is not included in the
-URL.
-
-List active downloads:
+The endpoint defaults to `http://127.0.0.1:6800/jsonrpc`. Set the RPC secret
+through `ARIA2_RPC_SECRET`; it is sent as the JSON-RPC `token:` parameter.
 
 ```sh
 ARIA2_RPC_SECRET='your-secret' ./aria2b --rpc-list-active
-```
-
-List peers for a specific GID:
-
-```sh
 ARIA2_RPC_SECRET='your-secret' ./aria2b --rpc-peers <GID>
 ```
 
-Override the endpoint with `--rpc-url`. These commands output JSON and do not
-change aria2 or firewall state. Keep the RPC endpoint bound to localhost or a
-trusted network and protect its secret.
+Use `--rpc-url` to override the endpoint. These commands are read-only. Keep
+the RPC endpoint bound to localhost or a trusted network.
 
 ## Peer monitor
 
-Run the peer monitor in the foreground:
+Start monitoring (JSON Lines output, no blocking):
 
 ```sh
-ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor --systemd-unit aria2.service
+ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor
 ```
 
-By default it reports findings as JSON Lines and does not block. Enable timed
-nftables blocking explicitly:
+To enable automatic timed blocking:
 
 ```sh
 ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor --monitor-block
 ```
 
-The initial heuristic reports peer IDs containing the configured XL/XF markers,
-or peers whose estimated uploaded data reaches 64 MiB while their reported
-download speed remains zero for three consecutive samples at or above 16 KiB/s.
-The upload estimate is derived from sampled speed, not an exact byte counter.
-These defaults are conservative starting points and can still produce false
-positives; review findings before enabling automatic blocking. Blocking is by IP,
-so it can affect other peers sharing that address.
+The monitor supports tuning:
+
+- `--monitor-interval`: scan interval (default 5s)
+- `--monitor-markers`: comma-separated peer ID markers to report (default `XL,XF`)
+- `--monitor-min-upload`: estimated upload bytes required for block eligibility (default 64 MiB)
+- `--monitor-min-upload-speed`: minimum peer upload speed (default 16 KiB/s)
+- `--monitor-no-download-samples`: consecutive zero-download samples (default 3)
+- `--monitor-block-ttl`: timed block duration (default 24h)
+
+Peer ID markers are reported for review but are not alone eligible for automatic
+blocking. Automatic blocking requires the sustained-upload heuristic: estimated
+uploaded data reaches the configured threshold, download speed stays zero for
+the configured number of samples, and upload speed remains above the configured
+minimum. Upload is estimated from sampled speed, not an exact byte counter.
+This heuristic can still produce false positives; inspect reports before
+enabling blocking. Blocking is by IP and may affect other peers sharing it.
 
 ## Timed IP block management
 
@@ -113,13 +104,5 @@ sudo ./aria2b --block-ip 203.0.113.25 --block-ttl 2h
 sudo ./aria2b --unblock-ip 203.0.113.25
 ```
 
-The block manager uses nftables set elements with timeouts. The nftables table
-and sets must already exist; this command does not install the base table.
-
-## Planned
-
-- safe, idempotent nftables installation and reconciliation
-- peer scanning loop and client classification
-- configurable blocking policy and automatic timed blocks
-- service cgroup change monitoring
-- Linux amd64 and arm64 releases
+The nftables table and sets must already exist. These commands modify timed set
+elements only; they do not install the base table.
