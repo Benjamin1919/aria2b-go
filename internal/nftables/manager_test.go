@@ -71,3 +71,10 @@ func TestManagerRejectsInvalidInput(t *testing.T) {
 		t.Fatalf("nft should not run for invalid input, got %q", fake.input)
 	}
 }
+
+func TestNFTDurationMaxDurationDoesNotOverflow(t *testing.T) {
+	got := nftDuration(time.Duration(1<<63 - 1))
+	if got != "9223372037s" {
+		t.Fatalf("nftDuration(max) = %q, want 9223372037s", got)
+	}
+}
