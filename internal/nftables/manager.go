@@ -49,17 +49,12 @@ func (m Manager) Block(ctx context.Context, address net.IP, ttl time.Duration) e
 	if err := m.validate(); err != nil {
 		return err
 	}
-	if address == nil {
-		return fmt.Errorf("invalid IP address")
-	}
 	if ttl <= 0 {
 		return fmt.Errorf("block timeout must be positive")
 	}
-	ip := address.String()
-	set := m.Config.BlockedIPv6
-	if address.To4() != nil {
-		ip = address.To4().String()
-		set = m.Config.BlockedIPv4
+	ip, set, err := m.addressSet(address)
+	if err != nil {
+		return err
 	}
 	snippet := fmt.Sprintf("add element inet %s %s { %s timeout %s }\n", m.Config.Table, set, ip, nftDuration(ttl))
 	return m.run(ctx, snippet)
@@ -70,17 +65,25 @@ func (m Manager) Unblock(ctx context.Context, address net.IP) error {
 	if err := m.validate(); err != nil {
 		return err
 	}
-	if address == nil {
-		return fmt.Errorf("invalid IP address")
-	}
-	ip := address.String()
-	set := m.Config.BlockedIPv6
-	if address.To4() != nil {
-		ip = address.To4().String()
-		set = m.Config.BlockedIPv4
+	ip, set, err := m.addressSet(address)
+	if err != nil {
+		return err
 	}
 	snippet := fmt.Sprintf("delete element inet %s %s { %s }\n", m.Config.Table, set, ip)
 	return m.run(ctx, snippet)
+}
+
+// addressSet validates and canonicalizes an IP before interpolating it into
+// an nftables command. net.IP is a byte slice, so non-nil values can still be
+// malformed and must not be treated as valid addresses.
+func (m Manager) addressSet(address net.IP) (string, string, error) {
+	if ip := address.To4(); ip != nil {
+		return ip.String(), m.Config.BlockedIPv4, nil
+	}
+	if ip := address.To16(); ip != nil {
+		return ip.String(), m.Config.BlockedIPv6, nil
+	}
+	return "", "", fmt.Errorf("invalid IP address")
 }
 
 func (m Manager) run(ctx context.Context, snippet string) error {
