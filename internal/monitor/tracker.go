@@ -1,0 +1,144 @@
+package monitor
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Benjamin1919/aria2b-go/internal/aria2rpc"
+)
+
+type Policy struct {
+	ClientMarkers       []string
+	MinEstimatedUpload  uint64
+	MinUploadSpeed     uint64
+	NoDownloadSamples  int
+	StaleAfter         time.Duration
+}
+
+func DefaultPolicy() Policy {
+	return Policy{
+		ClientMarkers:      []string{"XL", "XF"},
+		MinEstimatedUpload: 64 << 20,
+		MinUploadSpeed:    16 << 10,
+		NoDownloadSamples:  3,
+		StaleAfter:         2 * time.Minute,
+	}
+}
+
+type Finding struct {
+	GID              string
+	PeerID           string
+	Client            string
+	IP                string
+	Reason             string
+	EstimatedUploaded uint64
+}
+
+type peerState struct {
+	lastSeen          time.Time
+	lastUploadSpeed   uint64
+	lastSample        time.Time
+	estimatedUploaded uint64
+	noDownloadCount   int
+	reported          bool
+}
+
+type Tracker struct {
+	policy Policy
+	peers  map[string]*peerState
+}
+
+func NewTracker(policy Policy) *Tracker {
+	if policy.NoDownloadSamples <= 0 {
+		policy.NoDownloadSamples = 3
+	}
+	if policy.StaleAfter <= 0 {
+		policy.StaleAfter = 2 * time.Minute
+	}
+	return &Tracker{policy: policy, peers: make(map[string]*peerState)}
+}
+
+func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Finding {
+	if t.peers == nil {
+		t.peers = make(map[string]*peerState)
+	}
+	seen := make(map[string]struct{}, len(peers))
+	findings := make([]Finding, 0)
+	for _, peer := range peers {
+		if strings.TrimSpace(peer.IP) == "" {
+			continue
+		}
+		key := gid + "|" + peer.PeerID + "|" + peer.IP
+		seen[key] = struct{}{}
+		state := t.peers[key]
+		if state == nil {
+			state = &peerState{lastSeen: now, lastSample: now}
+			t.peers[key] = state
+		}
+		upload := parseRate(peer.UploadSpeed)
+		download := parseRate(peer.DownloadSpeed)
+		if !state.lastSample.IsZero() && now.After(state.lastSample) {
+			elapsed := now.Sub(state.lastSample).Seconds()
+			state.estimatedUploaded += uint64(float64(state.lastUploadSpeed) * elapsed)
+		}
+		state.lastUploadSpeed = upload
+		state.lastSample = now
+		state.lastSeen = now
+		if download == 0 && upload >= t.policy.MinUploadSpeed {
+			state.noDownloadCount++
+		} else {
+			state.noDownloadCount = 0
+		}
+
+		client := ClientName(peer.PeerID)
+		reason := ""
+		if containsMarker(client, t.policy.ClientMarkers) {
+			reason = "client-marker:" + client
+		} else if state.estimatedUploaded >= t.policy.MinEstimatedUpload &&
+			state.noDownloadCount >= t.policy.NoDownloadSamples {
+			reason = "sustained-upload-without-download"
+		}
+		if reason != "" && !state.reported {
+			state.reported = true
+			findings = append(findings, Finding{
+				GID: gid, PeerID: peer.PeerID, Client: client, IP: peer.IP,
+				Reason: reason, EstimatedUploaded: state.estimatedUploaded,
+			})
+		}
+	}
+	for key, state := range t.peers {
+		if now.Sub(state.lastSeen) > t.policy.StaleAfter {
+			delete(t.peers, key)
+		}
+	}
+	return findings
+}
+
+func parseRate(value string) uint64 {
+	n, err := strconv.ParseUint(strings.TrimSpace(value), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+func containsMarker(client string, markers []string) bool {
+	for _, marker := range markers {
+		if marker != "" && strings.Contains(strings.ToUpper(client), strings.ToUpper(marker)) {
+			return true
+		}
+	}
+	return false
+}
+
+// ClientName decodes the common Azureus-style peer ID prefix (-XX0000-).
+// Unknown formats are returned as their raw peer ID so policy matching stays
+// explicit and does not invent a client identity.
+func ClientName(peerID string) string {
+	if len(peerID) >= 8 && strings.HasPrefix(peerID, "-") && peerID[7] == '-' {
+		return fmt.Sprintf("%s (peer-id)", strings.TrimSpace(peerID[1:3]))
+	}
+	return peerID
+}
