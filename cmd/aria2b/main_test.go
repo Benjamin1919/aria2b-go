@@ -53,6 +53,52 @@ func TestNftConfigForTargetRejectsInvalidCgroup(t *testing.T) {
 }
 
 
+type countingNftExecutor struct {
+	calls int
+}
+
+func (e *countingNftExecutor) Run(_ context.Context, _ string, _ []byte) error {
+	e.calls++
+	return nil
+}
+
+func TestBlockFindingsDeduplicatesSameIPAcrossDownloads(t *testing.T) {
+	policy := monitor.Policy{MinEstimatedUpload: 100, MinUploadSpeed: 10, NoDownloadSamples: 2, StaleAfter: time.Minute}
+	tracker := monitor.NewTracker(policy)
+	peerA := aria2rpc.Peer{PeerID: "-AB0001-peerAAAA", IP: "192.0.2.30", UploadSpeed: "20", DownloadSpeed: "0"}
+	peerB := aria2rpc.Peer{PeerID: "-CD0001-peerBBBB", IP: "192.0.2.30", UploadSpeed: "20", DownloadSpeed: "0"}
+	now := time.Now()
+	tracker.Observe("gid-a", []aria2rpc.Peer{peerA}, now)
+	tracker.Observe("gid-b", []aria2rpc.Peer{peerB}, now)
+	findings := tracker.Observe("gid-a", []aria2rpc.Peer{peerA}, now.Add(5*time.Second))
+	findings = append(findings, tracker.Observe("gid-b", []aria2rpc.Peer{peerB}, now.Add(5*time.Second))...)
+	if len(findings) != 2 {
+		t.Fatalf("expected two peer findings for the shared IP, got %#v", findings)
+	}
+
+	executor := &countingNftExecutor{}
+	manager := nftables.Manager{Config: nftables.DefaultUIDConfig(1001), Exec: executor}
+	blockFindings(context.Background(), tracker, manager, findings, time.Hour)
+	if executor.calls != 1 {
+		t.Fatalf("expected one nftables transaction for one IP per scan, got %d", executor.calls)
+	}
+
+	beforeExpiry := now.Add(5*time.Second + time.Hour - time.Second)
+	if got := tracker.Observe("gid-a", []aria2rpc.Peer{peerA}, beforeExpiry); len(got) != 0 {
+		t.Fatalf("first peer should remain suppressed before TTL expiry, got %#v", got)
+	}
+	if got := tracker.Observe("gid-b", []aria2rpc.Peer{peerB}, beforeExpiry); len(got) != 0 {
+		t.Fatalf("second peer should remain suppressed before TTL expiry, got %#v", got)
+	}
+	afterExpiry := beforeExpiry.Add(2 * time.Second)
+	if got := tracker.Observe("gid-a", []aria2rpc.Peer{peerA}, afterExpiry); len(got) != 1 || !got[0].BlockEligible {
+		t.Fatalf("first peer should be eligible after TTL expiry, got %#v", got)
+	}
+	if got := tracker.Observe("gid-b", []aria2rpc.Peer{peerB}, afterExpiry); len(got) != 1 || !got[0].BlockEligible {
+		t.Fatalf("second peer should be eligible after TTL expiry, got %#v", got)
+	}
+}
+
 func TestRunMonitorContinuesAfterIndividualPeerRequestFailure(t *testing.T) {
 	secondPeerRequest := make(chan struct{}, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
