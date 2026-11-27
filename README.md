@@ -51,7 +51,9 @@ before applying. The drop-in uses systemd `NFTSet=` (systemd v255+) to keep the
 cgroup ID synchronized across service restarts. Install the table first, then
 install the drop-in, run `systemctl daemon-reload`, and restart aria2. This
 requires a system service, not a per-user unit. Rules are rendered but not
-automatically installed.
+automatically installed. For explicit UID compatibility mode, print UID-based
+output rules with `--mode uid --uid <UID> --print-nft`; the systemd cgroup
+drop-in is only applicable in cgroup mode.
 
 ## aria2 JSON-RPC inspection
 
