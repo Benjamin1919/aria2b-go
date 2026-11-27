@@ -28,12 +28,13 @@ func DefaultPolicy() Policy {
 }
 
 type Finding struct {
-	GID              string
-	PeerID           string
-	Client            string
-	IP                string
-	Reason             string
-	EstimatedUploaded uint64
+	GID              string `json:"gid"`
+	PeerID           string `json:"peerId"`
+	Client           string `json:"client"`
+	IP               string `json:"ip"`
+	Reason           string `json:"reason"`
+	EstimatedUploaded uint64 `json:"estimatedUploaded"`
+	BlockEligible    bool   `json:"blockEligible"`
 }
 
 type peerState struct {
@@ -92,17 +93,20 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 
 		client := ClientName(peer.PeerID)
 		reason := ""
+		blockEligible := false
 		if containsMarker(client, t.policy.ClientMarkers) {
 			reason = "client-marker:" + client
-		} else if state.estimatedUploaded >= t.policy.MinEstimatedUpload &&
+		}
+		if state.estimatedUploaded >= t.policy.MinEstimatedUpload &&
 			state.noDownloadCount >= t.policy.NoDownloadSamples {
 			reason = "sustained-upload-without-download"
+			blockEligible = true
 		}
 		if reason != "" && !state.reported {
 			state.reported = true
 			findings = append(findings, Finding{
 				GID: gid, PeerID: peer.PeerID, Client: client, IP: peer.IP,
-				Reason: reason, EstimatedUploaded: state.estimatedUploaded,
+				Reason: reason, EstimatedUploaded: state.estimatedUploaded,\n\t\t\t\tBlockEligible: blockEligible,
 			})
 		}
 	}
