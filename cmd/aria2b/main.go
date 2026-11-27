@@ -245,6 +245,9 @@ func main() {
 func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.Tracker, manager nftables.Manager, block bool, ttl, interval time.Duration) error {
 	encoder := json.NewEncoder(os.Stdout)
 	scan := func() error {
+		// Expire stale peer state even when aria2 RPC is temporarily unavailable.
+		defer tracker.Prune(time.Now())
+
 		active, err := client.TellActive(ctx)
 		if err != nil {
 			return err
@@ -271,7 +274,6 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 				}
 			}
 		}
-		tracker.Prune(time.Now())
 		return nil
 	}
 	if err := scan(); err != nil && ctx.Err() == nil {
