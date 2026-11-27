@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"fmt"
+	"net"
 	"strconv"
 	"strings"
 	"time"
@@ -68,10 +69,11 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 	}
 	findings := make([]Finding, 0)
 	for _, peer := range peers {
-		if strings.TrimSpace(peer.IP) == "" {
+		ip := strings.TrimSpace(peer.IP)
+		if net.ParseIP(ip) == nil {
 			continue
 		}
-		key := gid + "|" + peer.PeerID + "|" + peer.IP
+		key := gid + "|" + peer.PeerID + "|" + ip
 		state := t.peers[key]
 		if state == nil {
 			state = &peerState{lastSeen: now, lastSample: now}
@@ -81,7 +83,7 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		download := parseRate(peer.DownloadSpeed)
 		if !state.lastSample.IsZero() && now.After(state.lastSample) {
 			elapsed := now.Sub(state.lastSample).Seconds()
-			state.estimatedUploaded += uint64(float64(state.lastUploadSpeed) * elapsed)
+			state.estimatedUploaded = saturatingAdd(state.estimatedUploaded, estimatedBytes(state.lastUploadSpeed, elapsed))
 		}
 		state.lastUploadSpeed = upload
 		state.lastSample = now
@@ -109,7 +111,7 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 				state.blockReported = true
 			}
 			findings = append(findings, Finding{
-				GID: gid, PeerID: peer.PeerID, Client: client, IP: peer.IP,
+				GID: gid, PeerID: peer.PeerID, Client: client, IP: ip,
 				Reason: reason, EstimatedUploaded: state.estimatedUploaded,
 				BlockEligible: blockEligible,
 			})
@@ -127,6 +129,28 @@ func (t *Tracker) Prune(now time.Time) {
 			delete(t.peers, key)
 		}
 	}
+}
+
+// estimatedBytes converts a sampled byte rate and elapsed seconds to bytes,
+// saturating rather than wrapping when input values are extreme.
+func estimatedBytes(rate uint64, elapsedSeconds float64) uint64 {
+	if rate == 0 || elapsedSeconds <= 0 {
+		return 0
+	}
+	max := ^uint64(0)
+	bytes := float64(rate) * elapsedSeconds
+	if bytes >= float64(max) {
+		return max
+	}
+	return uint64(bytes)
+}
+
+func saturatingAdd(a, b uint64) uint64 {
+	max := ^uint64(0)
+	if max-a < b {
+		return max
+	}
+	return a + b
 }
 
 func parseRate(value string) uint64 {
