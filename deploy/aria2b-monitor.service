@@ -1,0 +1,24 @@
+[Unit]
+Description=aria2b peer monitor
+After=network-online.target aria2.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/aria2b/aria2b.env
+ExecStart=/usr/local/bin/aria2b --monitor --systemd-unit aria2.service
+Restart=on-failure
+RestartSec=5s
+User=root
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target
