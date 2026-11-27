@@ -97,6 +97,9 @@ func (m Manager) run(ctx context.Context, snippet string) error {
 
 func nftDuration(d time.Duration) string {
 	// nft accepts integer time units. Round up so a positive TTL never becomes 0s.
-	seconds := int64((d + time.Second - 1) / time.Second)
+	seconds := int64(d / time.Second)
+	if d%time.Second != 0 {
+		seconds++
+	}
 	return fmt.Sprintf("%ds", seconds)
 }
