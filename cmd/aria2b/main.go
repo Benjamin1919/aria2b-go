@@ -271,6 +271,7 @@ func runMonitor(ctx context.Context, client *aria2rpc.Client, tracker *monitor.T
 				}
 			}
 		}
+		tracker.Prune(time.Now())
 		return nil
 	}
 	if err := scan(); err != nil && ctx.Err() == nil {
