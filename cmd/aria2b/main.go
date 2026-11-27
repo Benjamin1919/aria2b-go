@@ -99,20 +99,10 @@ func main() {
 	}
 
 	if *installNFT || *replaceNFT {
-		var nftCfg nftables.Config
-		if info.Mode == target.ModeCgroupV2 {
-			level, levelErr := nftables.CgroupLevel(info.CgroupPath)
-			if levelErr != nil {
-				fmt.Fprintln(os.Stderr, "aria2b:", levelErr)
-				os.Exit(2)
-			}
-			nftCfg = nftables.DefaultConfig(level)
-		} else {
-			if info.UID < 0 || uint64(info.UID) > uint64(^uint32(0)) {
-				fmt.Fprintln(os.Stderr, "aria2b: UID is outside nftables' supported range")
-				os.Exit(2)
-			}
-			nftCfg = nftables.DefaultUIDConfig(uint32(info.UID))
+		nftCfg, cfgErr := nftConfigForTarget(info)
+		if cfgErr != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", cfgErr)
+			os.Exit(2)
 		}
 		if err := nftables.Install(ctx, nftCfg, "nft", *replaceNFT, nil); err != nil {
 			fmt.Fprintln(os.Stderr, "aria2b:", err)
