@@ -1,0 +1,120 @@
+name: Codex CI autofix
+
+on:
+  workflow_run:
+    workflows: ["Go test"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  generate-fix:
+    if: >-
+      ${{ github.event.workflow_run.conclusion == 'failure' &&
+          github.event.workflow_run.head_branch == 'main' &&
+          github.event.workflow_run.head_repository.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      has_patch: ${{ steps.diff.outputs.has_patch }}
+    steps:
+      - name: Check out the failed commit
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download failed CI logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed > "$RUNNER_TEMP/ci-failure.log"
+
+      - name: Run Codex to diagnose and fix
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          permission-profile: ":workspace"
+          output-file: "$RUNNER_TEMP/codex-summary.md"
+          prompt: |
+            The Go test workflow failed for commit ${{ github.event.workflow_run.head_sha }}.
+            Read the CI failure log at $RUNNER_TEMP/ci-failure.log and inspect the repository.
+            Diagnose the actual failure, make the smallest correct source or test changes,
+            and run the relevant checks. This is a Go project: run go test -timeout 2m ./...,
+            go test -race -timeout 3m ./..., go vet ./..., and Linux amd64/arm64 builds
+            when practical. Do not change workflow files, weaken tests, skip failing checks,
+            or make unrelated refactors. If the failure is external/transient or cannot be
+            fixed confidently, leave the working tree unchanged and explain why.
+            Do not access, print, or modify credentials or secrets.
+
+      - name: Export proposed patch
+        id: diff
+        run: |
+          git diff --binary > "$RUNNER_TEMP/autofix.patch"
+          if [ -s "$RUNNER_TEMP/autofix.patch" ]; then
+            echo "has_patch=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_patch=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload proposed patch
+        if: steps.diff.outputs.has_patch == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: codex-autofix-patch
+          path: ${{ runner.temp }}/autofix.patch
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload Codex summary
+        if: always() && hashFiles('${{ runner.temp }}/codex-summary.md') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: codex-autofix-summary
+          path: ${{ runner.temp }}/codex-summary.md
+          if-no-files-found: ignore
+          retention-days: 3
+
+  open-fix-pr:
+    needs: generate-fix
+    if: needs.generate-fix.outputs.has_patch == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Download proposed patch
+        uses: actions/download-artifact@v4
+        with:
+          name: codex-autofix-patch
+          path: "$RUNNER_TEMP/autofix"
+
+      - name: Apply patch
+        run: git apply --check "$RUNNER_TEMP/autofix/autofix.patch" && git apply "$RUNNER_TEMP/autofix/autofix.patch"
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: codex/ci-autofix-${{ github.event.workflow_run.id }}
+          delete-branch: true
+          title: "Fix CI failure in run #${{ github.event.workflow_run.id }}"
+          body: |
+            This draft PR contains a proposed automated fix for a failed **Go test** workflow.
+
+            - Failed run: ${{ github.event.workflow_run.html_url }}
+            - Failed commit: ${{ github.event.workflow_run.head_sha }}
+
+            Please review the changes and confirm CI passes before merging.
+          draft: true
+          commit-message: "Fix CI failure automatically"
