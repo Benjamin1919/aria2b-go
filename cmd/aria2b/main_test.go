@@ -298,7 +298,7 @@ func TestRunMonitorDoesNotPruneWhenTellActiveFails(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected initial tellActive failure")
 	}
-	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, time.Now()); len(got) != 0 {
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, old.Add(time.Second)); len(got) != 0 {
 		t.Fatalf("tellActive failure must preserve peer history, got %#v", got)
 	}
 }
