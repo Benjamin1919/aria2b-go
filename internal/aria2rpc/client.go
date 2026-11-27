@@ -67,12 +67,15 @@ func New(cfg Config) (*Client, error) {
 	}
 	client := cfg.HTTPClient
 	if client == nil {
-		client = &http.Client{
-			Timeout: 10 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		}
+		client = &http.Client{Timeout: 10 * time.Second}
+	} else {
+		// Copy rather than mutate a caller-owned client.
+		clientCopy := *client
+		client = &clientCopy
+	}
+	// Do not follow redirects: RPC secrets are carried in the POST body.
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
 	}
 	maxBytes := cfg.MaxBytes
 	if maxBytes <= 0 {
