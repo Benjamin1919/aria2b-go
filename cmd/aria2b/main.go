@@ -25,6 +25,8 @@ func main() {
 		uid         = flag.Int("uid", -1, "socket owner UID (required in uid mode)")
 		check       = flag.Bool("check", false, "run target preflight checks and exit")
 		printNFT    = flag.Bool("print-nft", false, "print initial nftables table configuration")
+		installNFT  = flag.Bool("install-nft", false, "install the base nftables table; fails if it already exists")
+		replaceNFT  = flag.Bool("replace-nft", false, "explicitly delete and recreate the configured nftables table")
 		printDropIn = flag.Bool("print-systemd-dropin", false, "print the systemd service drop-in for NFTSet")
 		blockIP     = flag.String("block-ip", "", "add an IP address to the timed block set")
 		unblockIP   = flag.String("unblock-ip", "", "remove an IP address from the block set")
@@ -43,6 +45,15 @@ func main() {
 		monitorMarkers = flag.String("monitor-markers", "XL,XF", "comma-separated peer ID client markers to report")
 	)
 	flag.Parse()
+
+	if *installNFT && *replaceNFT {
+		fmt.Fprintln(os.Stderr, "aria2b: --install-nft and --replace-nft are mutually exclusive")
+		os.Exit(2)
+	}
+	if (*installNFT || *replaceNFT) && (*check || *printNFT || *printDropIn || *blockIP != "" || *unblockIP != "" || *rpcActive || *rpcPeersGID != "" || *monitorMode || *monitorBlock) {
+		fmt.Fprintln(os.Stderr, "aria2b: nftables install/replace cannot be combined with other operations")
+		os.Exit(2)
+	}
 
 	if (*rpcActive && *rpcPeersGID != "") ||
 		(*monitorMode && (*rpcActive || *rpcPeersGID != "")) ||
@@ -85,6 +96,34 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "aria2b:", err)
 		os.Exit(2)
+	}
+
+	if *installNFT || *replaceNFT {
+		var nftCfg nftables.Config
+		if info.Mode == target.ModeCgroupV2 {
+			level, levelErr := nftables.CgroupLevel(info.CgroupPath)
+			if levelErr != nil {
+				fmt.Fprintln(os.Stderr, "aria2b:", levelErr)
+				os.Exit(2)
+			}
+			nftCfg = nftables.DefaultConfig(level)
+		} else {
+			if info.UID < 0 || uint64(info.UID) > uint64(^uint32(0)) {
+				fmt.Fprintln(os.Stderr, "aria2b: UID is outside nftables' supported range")
+				os.Exit(2)
+			}
+			nftCfg = nftables.DefaultUIDConfig(uint32(info.UID))
+		}
+		if err := nftables.Install(ctx, nftCfg, "nft", *replaceNFT, nil); err != nil {
+			fmt.Fprintln(os.Stderr, "aria2b:", err)
+			os.Exit(1)
+		}
+		if *replaceNFT {
+			fmt.Println("nftables table inet aria2b replaced")
+		} else {
+			fmt.Println("nftables table inet aria2b installed")
+		}
+		return
 	}
 
 	if *monitorMode && (*check || *blockIP != "" || *unblockIP != "" || *printNFT || *printDropIn) {
