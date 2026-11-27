@@ -246,3 +246,20 @@ func TestTrackerDistinguishesPeersByPortWhenPeerIDIsMissing(t *testing.T) {
 		t.Fatal("expected both peer endpoints to be tracked independently")
 	}
 }
+
+
+func TestTrackerPruneExceptPreservesFailedGIDs(t *testing.T) {
+	tracker := NewTracker(Policy{StaleAfter: time.Minute})
+	now := time.Now()
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.40"}
+	tracker.Observe("failed-gid", []aria2rpc.Peer{peer}, now)
+	tracker.Observe("healthy-gid", []aria2rpc.Peer{peer}, now)
+
+	tracker.PruneExcept(now.Add(2*time.Minute), map[string]struct{}{"failed-gid": {}})
+	if tracker.peers[peerKey{gid: "failed-gid", peerID: peer.PeerID, ip: peer.IP}] == nil {
+		t.Fatal("peer history for a failed GID query must be preserved")
+	}
+	if tracker.peers[peerKey{gid: "healthy-gid", peerID: peer.PeerID, ip: peer.IP}] != nil {
+		t.Fatal("stale peer history for a successfully queried GID should be pruned")
+	}
+}
