@@ -64,14 +64,12 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 	if t.peers == nil {
 		t.peers = make(map[string]*peerState)
 	}
-	seen := make(map[string]struct{}, len(peers))
 	findings := make([]Finding, 0)
 	for _, peer := range peers {
 		if strings.TrimSpace(peer.IP) == "" {
 			continue
 		}
 		key := gid + "|" + peer.PeerID + "|" + peer.IP
-		seen[key] = struct{}{}
 		state := t.peers[key]
 		if state == nil {
 			state = &peerState{lastSeen: now, lastSample: now}
