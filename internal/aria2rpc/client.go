@@ -14,7 +14,10 @@ import (
 	"time"
 )
 
-const defaultMaxResponseBytes = 8 << 20
+const (
+	defaultMaxResponseBytes = 8 << 20
+	maxErrorMessageBytes = 1024
+)
 
 type Config struct {
 	URL        string
@@ -51,7 +54,7 @@ type RPCError struct {
 }
 
 func (e *RPCError) Error() string {
-	return fmt.Sprintf("aria2 RPC error %d: %s", e.Code, e.Message)
+	return fmt.Sprintf("aria2 RPC error %d: %s", e.Code, truncateMessage(e.Message))
 }
 
 func New(cfg Config) (*Client, error) {
@@ -78,6 +81,9 @@ func New(cfg Config) (*Client, error) {
 		return http.ErrUseLastResponse
 	}
 	maxBytes := cfg.MaxBytes
+	if maxBytes == int64(^uint64(0)>>1) {
+		return nil, errors.New("RPC maximum response size is too large")
+	}
 	if maxBytes <= 0 {
 		maxBytes = defaultMaxResponseBytes
 	}
@@ -111,7 +117,7 @@ func (c *Client) call(ctx context.Context, method string, params []interface{}, 
 		return fmt.Errorf("aria2 RPC response exceeds %d bytes", c.maxBytes)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("aria2 RPC HTTP status %s: %s", resp.Status, strings.TrimSpace(string(body)))
+		return fmt.Errorf("aria2 RPC HTTP status %s: %s", resp.Status, truncateMessage(strings.TrimSpace(string(body))))
 	}
 	var envelope rpcResponse
 	if err := json.Unmarshal(body, &envelope); err != nil {
@@ -134,6 +140,13 @@ func (c *Client) call(ctx context.Context, method string, params []interface{}, 
 		return fmt.Errorf("decode aria2 RPC result: %w", err)
 	}
 	return nil
+}
+
+func truncateMessage(message string) string {
+	if len(message) <= maxErrorMessageBytes {
+		return message
+	}
+	return message[:maxErrorMessageBytes] + "…"
 }
 
 func (c *Client) TellActive(ctx context.Context) ([]Download, error) {
