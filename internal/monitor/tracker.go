@@ -42,6 +42,7 @@ type Finding struct {
 type peerState struct {
 	lastSeen          time.Time
 	lastUploadSpeed   uint64
+	lastUploadValid   bool
 	lastSample        time.Time
 	estimatedUploaded uint64
 	noDownloadCount   int
@@ -98,11 +99,12 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		}
 		upload, uploadValid := parseRate(peer.UploadSpeed)
 		download, downloadValid := parseRate(peer.DownloadSpeed)
-		if !state.lastSample.IsZero() && now.After(state.lastSample) {
+		if uploadValid && state.lastUploadValid && !state.lastSample.IsZero() && now.After(state.lastSample) {
 			elapsed := now.Sub(state.lastSample).Seconds()
 			state.estimatedUploaded = saturatingAdd(state.estimatedUploaded, estimatedBytesBetweenRates(state.lastUploadSpeed, upload, elapsed))
 		}
 		state.lastUploadSpeed = upload
+		state.lastUploadValid = uploadValid
 		state.lastSample = now
 		state.lastSeen = now
 		if uploadValid && downloadValid && download == 0 && upload >= t.policy.MinUploadSpeed {
