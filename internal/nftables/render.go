@@ -8,17 +8,7 @@ import (
 	"strings"
 )
 
-var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*// Package nftables renders the nftables objects used to isolate aria2 traffic.
-package nftables
-
-import (
-	"errors"
-	"fmt"
-	"regexp"
-	"strings"
-)
-
-)
+var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // BlockedSetSize bounds memory use even if a large number of distinct peers
 // are blocked before their element timeouts expire.
