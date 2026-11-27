@@ -8,6 +8,27 @@ The project is under active development. It currently includes target preflight
 checks, nftables rule rendering, timed IP-set management, an aria2 JSON-RPC
 client, peer history tracking, and an opt-in monitor/block workflow.
 
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+## Releases
+
+Tagged versions matching `v*` trigger the release workflow. It builds
+Linux amd64 and arm64 archives containing the binary, license, README, and
+example systemd service. Each archive has an adjacent `.sha256` file, and
+the release includes a combined `SHA256SUMS` file.
+
+For example, after the release is ready, create and push a version tag:
+
+```sh
+git tag -a v0.1.0 -m "aria2b-go v0.1.0"
+git push origin v0.1.0
+```
+
+Do not create a release tag until the release-candidate host checks and the
+pull request review are complete.
+
 ## Targeting modes
 
 - `cgroupv2` (default): select traffic belonging to a systemd unit's cgroup.
