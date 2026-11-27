@@ -35,6 +35,15 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed > "$RUNNER_TEMP/ci-failure.log"
 
+      - name: Set up Go and prefetch dependencies
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Download Go modules before sandboxing Codex
+        run: go mod download
+
       - name: Run Codex to diagnose and fix
         uses: openai/codex-action@v1
         with:
