@@ -35,7 +35,7 @@ work="/run/${unit}-www"
 
 cleanup() {
   systemctl stop "${unit}.service" >/dev/null 2>&1 || true
-  rm -f "${unit_file}" "${probe}" "${result}" "${server_script}"
+  rm -f "${unit_file}" "${probe}" "${result}" "${server_script}" "/run/${unit}-server4.log" "/run/${unit}-server6.log"
   systemctl daemon-reload >/dev/null 2>&1 || true
   [[ -n "${server4_pid}" ]] && kill "${server4_pid}" >/dev/null 2>&1 || true
   [[ -n "${server6_pid}" ]] && kill "${server6_pid}" >/dev/null 2>&1 || true
@@ -89,7 +89,7 @@ EOF
 cat > "${probe}" <<'SH'
 #!/usr/bin/env bash
 set +e
-curl -fsS --max-time 3 "$1" -o /dev/null
+curl --noproxy '*' -fsS --max-time 3 "$1" -o /dev/null
 rc=$?
 printf '%s\n' "$rc" > "$2"
 sleep 5
@@ -97,14 +97,6 @@ exit 0
 SH
 chmod 755 "${probe}"
 
-cat > "${unit_file}" <<EOF
-[Unit]
-Description=aria2b CI real cgroup traffic probe
-[Service]
-Type=simple
-ExecStart=${probe} PLACEHOLDER_URL PLACEHOLDER_RESULT
-NFTSet=cgroup:inet:${table}:${cgset}
-EOF
 
 run_probe() {
   local url="$1" expected="$2" label="$3" rc=""
@@ -151,7 +143,7 @@ url6="http://[::1]:${port6}/"
 run_probe "${url4}" success "IPv4 baseline from selected service cgroup"
 nft add element inet "${table}" "${blocked4}" "{ 127.0.0.1 timeout 30s }"
 run_probe "${url4}" blocked "IPv4 destination blocked for selected service cgroup"
-curl -fsS --max-time 2 "${url4}" -o /dev/null
+curl --noproxy '*' -fsS --max-time 2 "${url4}" -o /dev/null
 echo "PASS: unrelated process can still reach the IPv4 endpoint"
 nft delete element inet "${table}" "${blocked4}" "{ 127.0.0.1 }"
 run_probe "${url4}" success "IPv4 restored after unblock"
@@ -159,7 +151,7 @@ run_probe "${url4}" success "IPv4 restored after unblock"
 run_probe "${url6}" success "IPv6 baseline from selected service cgroup"
 nft add element inet "${table}" "${blocked6}" "{ ::1 timeout 30s }"
 run_probe "${url6}" blocked "IPv6 destination blocked for selected service cgroup"
-curl -gfsS --max-time 2 "${url6}" -o /dev/null
+curl --noproxy '*' -gfsS --max-time 2 "${url6}" -o /dev/null
 echo "PASS: unrelated process can still reach the IPv6 endpoint"
 nft delete element inet "${table}" "${blocked6}" "{ ::1 }"
 run_probe "${url6}" success "IPv6 restored after unblock"
