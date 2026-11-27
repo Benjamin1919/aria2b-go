@@ -263,3 +263,29 @@ func TestTrackerPruneExceptPreservesFailedGIDs(t *testing.T) {
 		t.Fatal("stale peer history for a successfully queried GID should be pruned")
 	}
 }
+
+func TestTrackerUploadEstimateUsesAdjacentRateAverage(t *testing.T) {
+	tracker := NewTracker(Policy{StaleAfter: time.Minute})
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.50", UploadSpeed: "100"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+
+	peer.UploadSpeed = "0"
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(10*time.Second))
+	state := tracker.peers[peerKey{gid: "gid", peerID: peer.PeerID, ip: peer.IP}]
+	if state == nil || state.estimatedUploaded != 500 {
+		t.Fatalf("falling rate should use the adjacent-sample average (500 bytes), got %#v", state)
+	}
+
+	peer.UploadSpeed = "100"
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(20*time.Second))
+	if state.estimatedUploaded != 1000 {
+		t.Fatalf("rising rate should use the adjacent-sample average (1000 total bytes), got %d", state.estimatedUploaded)
+	}
+}
+
+func TestEstimatedBytesBetweenRatesKeepsConstantRateEstimate(t *testing.T) {
+	if got := estimatedBytesBetweenRates(20, 20, 5); got != 100 {
+		t.Fatalf("constant-rate estimate = %d, want 100", got)
+	}
+}
