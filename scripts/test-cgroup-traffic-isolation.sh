@@ -109,7 +109,14 @@ EOF
 run_probe() {
   local url="$1" expected="$2" label="$3" rc=""
   rm -f "${result}"
-  sed -i "s|PLACEHOLDER_URL|${url}|; s|PLACEHOLDER_RESULT|${result}|" "${unit_file}"
+  cat > "${unit_file}" <<EOF
+[Unit]
+Description=aria2b CI real cgroup traffic probe
+[Service]
+Type=simple
+ExecStart=${probe} ${url} ${result}
+NFTSet=cgroup:inet:${table}:${cgset}
+EOF
   systemctl daemon-reload
   systemctl reset-failed "${unit}.service" >/dev/null 2>&1 || true
   systemctl start "${unit}.service"
