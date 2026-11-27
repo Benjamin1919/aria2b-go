@@ -46,6 +46,28 @@ func TestManagerBlockIPv6(t *testing.T) {
 	}
 }
 
+func TestManagerCanonicalizesIPv4MappedIPv6(t *testing.T) {
+	fake := &fakeExecutor{}
+	m := Manager{Config: DefaultConfig(2), Exec: fake}
+	mapped := net.ParseIP("::ffff:192.0.2.9")
+
+	if err := m.Block(context.Background(), mapped, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(fake.input, "blocked_ipv4 { 192.0.2.9 timeout 60s }") {
+		t.Fatalf("mapped IPv4 address should use the IPv4 set, got %q", fake.input)
+	}
+
+	fake.input = ""
+	if err := m.Unblock(context.Background(), mapped); err != nil {
+		t.Fatal(err)
+	}
+	want := "delete element inet aria2b blocked_ipv4 { 192.0.2.9 }\n"
+	if fake.input != want {
+		t.Fatalf("input = %q, want %q", fake.input, want)
+	}
+}
+
 func TestManagerUnblock(t *testing.T) {
 	fake := &fakeExecutor{}
 	m := Manager{Config: DefaultConfig(2), Exec: fake}
