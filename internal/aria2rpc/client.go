@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -146,7 +147,11 @@ func truncateMessage(message string) string {
 	if len(message) <= maxErrorMessageBytes {
 		return message
 	}
-	return message[:maxErrorMessageBytes] + "…"
+	end := maxErrorMessageBytes
+	for end > 0 && !utf8.ValidString(message[:end]) {
+		end--
+	}
+	return message[:end] + "…"
 }
 
 func (c *Client) TellActive(ctx context.Context) ([]Download, error) {
