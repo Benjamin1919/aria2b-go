@@ -4,10 +4,10 @@ A Go implementation of aria2b for Linux, using nftables (no iptables).
 
 ## Status
 
-The project is in early development. It now includes the CLI, target preflight
-checks, nftables configuration rendering for cgroup v2 isolation, and unit tests
-for the renderer. It does not yet install rules, manage blocked-peer elements,
-or connect to aria2 JSON-RPC.
+The project is in early development. It includes target preflight checks,
+nftables configuration rendering, timed IP-set management, and an aria2
+JSON-RPC client for inspecting active downloads and peers. Automatic peer
+scanning, client classification, and automatic blocking are not implemented yet.
 
 ## Targeting modes
 
@@ -59,11 +59,43 @@ The generated rules use `socket cgroupv2 level` to match the service cgroup.
 The level is derived from the unit's current cgroup path. The renderer does not
 apply rules automatically.
 
+## aria2 JSON-RPC inspection
+
+The RPC endpoint defaults to `http://127.0.0.1:6800/jsonrpc`. Configure the
+aria2 RPC secret through the `ARIA2_RPC_SECRET` environment variable; the
+secret is sent as the JSON-RPC `token:` parameter and is not included in the
+URL.
+
+List active downloads:
+
+```sh
+ARIA2_RPC_SECRET='your-secret' ./aria2b --rpc-list-active
+```
+
+List peers for a specific GID:
+
+```sh
+ARIA2_RPC_SECRET='your-secret' ./aria2b --rpc-peers <GID>
+```
+
+Override the endpoint with `--rpc-url`. These commands output JSON and do not
+change aria2 or firewall state. Keep the RPC endpoint bound to localhost or a
+trusted network and protect its secret.
+
+## Timed IP block management
+
+```sh
+sudo ./aria2b --block-ip 203.0.113.25 --block-ttl 2h
+sudo ./aria2b --unblock-ip 203.0.113.25
+```
+
+The block manager uses nftables set elements with timeouts. The nftables table
+and sets must already exist; this command does not install the base table.
+
 ## Planned
 
 - safe, idempotent nftables installation and reconciliation
-- dynamic blocked IPv4/IPv6 peer elements with timeouts
-- aria2 JSON-RPC peer inspection
+- peer scanning loop and client classification
+- configurable blocking policy and automatic timed blocks
 - service cgroup change monitoring
-- explicit UID compatibility mode
 - Linux amd64 and arm64 releases
