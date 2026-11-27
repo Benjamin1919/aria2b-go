@@ -48,9 +48,15 @@ type peerState struct {
 	blockReported     bool
 }
 
+type peerKey struct {
+	gid    string
+	peerID string
+	ip     string
+}
+
 type Tracker struct {
 	policy Policy
-	peers  map[string]*peerState
+	peers  map[peerKey]*peerState
 }
 
 func NewTracker(policy Policy) *Tracker {
@@ -60,7 +66,7 @@ func NewTracker(policy Policy) *Tracker {
 	if policy.StaleAfter <= 0 {
 		policy.StaleAfter = 2 * time.Minute
 	}
-	return &Tracker{policy: policy, peers: make(map[string]*peerState)}
+	return &Tracker{policy: policy, peers: make(map[peerKey]*peerState)}
 }
 
 func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Finding {
@@ -73,7 +79,7 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		if net.ParseIP(ip) == nil {
 			continue
 		}
-		key := gid + "|" + peer.PeerID + "|" + ip
+		key := peerKey{gid: gid, peerID: peer.PeerID, ip: ip}
 		state := t.peers[key]
 		if state == nil {
 			state = &peerState{lastSeen: now, lastSample: now}
@@ -128,7 +134,7 @@ func (t *Tracker) BlockFailed(f Finding) {
 	if t == nil || t.peers == nil || !f.BlockEligible {
 		return
 	}
-	key := f.GID + "|" + f.PeerID + "|" + f.IP
+	key := peerKey{gid: f.GID, peerID: f.PeerID, ip: f.IP}
 	if state := t.peers[key]; state != nil {
 		state.reported = false
 		state.blockReported = false
