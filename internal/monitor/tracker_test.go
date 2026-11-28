@@ -24,6 +24,7 @@ func TestTrackerReportsKnownMarkerOnce(t *testing.T) {
 func TestTrackerDetectsSustainedUploadWithoutDownload(t *testing.T) {
 	policy := Policy{
 		ClientMarkers: []string{"XL", "XF"},
+		NoProgressKeywords: []string{"AB"},
 		MinEstimatedUpload: 150,
 		MinUploadSpeed: 10,
 		NoDownloadSamples: 2,
@@ -49,6 +50,7 @@ func TestClientNameUnknownPeerID(t *testing.T) {
 func TestMarkerFindingDoesNotSuppressLaterBlockEvidence(t *testing.T) {
 	policy := Policy{
 		ClientMarkers: []string{"XL"},
+		NoProgressKeywords: []string{"XL"},
 		MinEstimatedUpload: 100,
 		MinUploadSpeed: 10,
 		NoDownloadSamples: 2,
@@ -70,6 +72,7 @@ func TestMarkerFindingDoesNotSuppressLaterBlockEvidence(t *testing.T) {
 func TestTrackerRetriesAfterBlockFailure(t *testing.T) {
 	policy := Policy{
 		ClientMarkers: []string{},
+		NoProgressKeywords: []string{"AB"},
 		MinEstimatedUpload: 100,
 		MinUploadSpeed: 10,
 		NoDownloadSamples: 2,
