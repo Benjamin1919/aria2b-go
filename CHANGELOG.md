@@ -4,6 +4,8 @@ All notable changes to aria2b-go are documented here.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
 ### Fixed
 
 - Treat unrecognized peer ID formats as `Unknown` for client-name block and no-progress policies. This prevents arbitrary bytes in raw peer IDs from accidentally matching immediate-block keywords and makes the default `Unknown` no-progress policy effective. Raw peer IDs remain available in findings and report-marker matching.
