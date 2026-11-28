@@ -159,3 +159,26 @@ func TestRPCResponseSizeLimit(t *testing.T) {
 		t.Fatalf("expected response size limit error, got %v", err)
 	}
 }
+
+func TestRPCResponseRejectsMismatchedID(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request rpcRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Fatal(err)
+		}
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{
+			"jsonrpc": "2.0",
+			"id": request.ID + 1,
+			"result": []interface{}{},
+		})
+	}))
+	defer server.Close()
+
+	client, err := New(Config{URL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.TellActive(context.Background()); err == nil || !strings.Contains(err.Error(), "ID mismatch") {
+		t.Fatalf("expected response ID mismatch error, got %v", err)
+	}
+}
