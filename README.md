@@ -4,7 +4,7 @@
 
 A Go implementation of aria2b for Linux, using nftables (no iptables).
 
-See **[CLI options reference](docs/options-reference.md)** for the complete option table, defaults, accepted formats, usage examples, and option compatibility rules.
+See **[CLI options reference](docs/options-reference.md)** for the complete option table, defaults, accepted formats, usage examples, and option compatibility rules. See the [changelog](CHANGELOG.md) for changes between releases.
 
 ## Status
 
