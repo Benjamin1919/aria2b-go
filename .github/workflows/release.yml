@@ -78,7 +78,7 @@ jobs:
           mkdir -p dist
           CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" go build \
             -trimpath \
-            -ldflags "-s -w -buildid= -X main.version=$VERSION -X main.commit=$COMMIT -X main.buildDate=$BUILD_DATE" \
+            -ldflags "-s -w -buildid= -B none -X main.version=$VERSION -X main.commit=$COMMIT -X main.buildDate=$BUILD_DATE" \
             -o dist/aria2b ./cmd/aria2b
           echo "Uncompressed binary size: $(stat -c %s dist/aria2b) bytes"
           if [[ "$GOARCH" == "amd64" ]]; then
