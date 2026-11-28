@@ -21,7 +21,8 @@ This project is licensed under the [MIT License](LICENSE).
 ## Releases
 
 Tagged versions matching `v*` trigger the release workflow. It builds
-Linux amd64 and arm64 archives containing the binary, license, README, and
+Linux amd64 and arm64 archives containing the binary, license, README, the
+`docs/` documentation (including the complete CLI options reference), and the
 example systemd service. Each archive has an adjacent `.sha256` file, and
 the release includes a combined `SHA256SUMS` file.
 
