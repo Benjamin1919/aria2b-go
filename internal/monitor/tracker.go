@@ -129,7 +129,7 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		if containsMarker(client, t.policy.ClientMarkers) && reason == "" {
 			reason = "client-marker:" + client
 		}
-		noProgressClient := len(t.policy.NoProgressKeywords) == 0 || containsMarker(client, t.policy.NoProgressKeywords)
+		noProgressClient := containsMarker(client, t.policy.NoProgressKeywords)
 		if noProgressClient && state.estimatedUploaded >= t.policy.MinEstimatedUpload &&
 			state.noDownloadCount >= t.policy.NoDownloadSamples {
 			reason = "sustained-upload-without-download"
@@ -260,6 +260,9 @@ func containsMarker(client string, markers []string) bool {
 // Unknown formats are returned as their raw peer ID so policy matching stays
 // explicit and does not invent a client identity.
 func ClientName(peerID string) string {
+	if strings.TrimSpace(peerID) == "" {
+		return "Unknown"
+	}
 	if len(peerID) >= 8 && strings.HasPrefix(peerID, "-") && peerID[7] == '-' {
 		return fmt.Sprintf("%s (peer-id)", strings.TrimSpace(peerID[1:3]))
 	}
