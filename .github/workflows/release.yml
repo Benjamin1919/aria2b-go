@@ -89,6 +89,7 @@ jobs:
             file dist/aria2b
           fi
           cp README.md LICENSE dist/
+          cp -R docs dist/
           mkdir -p dist/deploy
           cp deploy/aria2b-monitor.service dist/deploy/
           archive_version="${VERSION#v}"
@@ -96,7 +97,7 @@ jobs:
           archive="aria2b_${archive_version}_linux_${GOARCH}.tar.gz"
           (
             cd dist
-            tar -czf "$archive" aria2b README.md LICENSE deploy
+            tar -czf "$archive" aria2b README.md LICENSE docs deploy
             sha256sum "$archive" > "$archive.sha256"
           )
       - name: Upload release assets
