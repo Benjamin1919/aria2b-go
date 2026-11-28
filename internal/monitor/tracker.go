@@ -24,7 +24,7 @@ func DefaultPolicy() Policy {
 	return Policy{
 		BlockKeywords:      []string{"XL", "SD", "XF", "QN", "BD"},
 		NoProgressKeywords: []string{"XL", "SD", "XF", "QN", "BD", "Unknown"},
-		ClientMarkers:      []string{"XL", "XF"},
+		ClientMarkers:      []string{"XL", "SD", "XF", "QN", "BD"},
 		MinEstimatedUpload: 64 << 20,
 		MinUploadSpeed:    16 << 10,
 		NoDownloadSamples:  3,

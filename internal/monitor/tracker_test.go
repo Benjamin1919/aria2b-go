@@ -7,6 +7,19 @@ import (
 	"github.com/Benjamin1919/aria2b-go/internal/aria2rpc"
 )
 
+func TestDefaultPolicyMatchesCLIClientMarkers(t *testing.T) {
+	policy := DefaultPolicy()
+	want := []string{"XL", "SD", "XF", "QN", "BD"}
+	if len(policy.ClientMarkers) != len(want) {
+		t.Fatalf("DefaultPolicy().ClientMarkers = %#v, want %#v", policy.ClientMarkers, want)
+	}
+	for i := range want {
+		if policy.ClientMarkers[i] != want[i] {
+			t.Fatalf("DefaultPolicy().ClientMarkers = %#v, want %#v", policy.ClientMarkers, want)
+		}
+	}
+}
+
 func TestTrackerReportsKnownMarkerOnce(t *testing.T) {
 	policy := Policy{ClientMarkers: []string{"XL"}, MinEstimatedUpload: 1 << 60, MinUploadSpeed: 2000, NoDownloadSamples: 2, StaleAfter: time.Minute}
 	tracker := NewTracker(policy)
