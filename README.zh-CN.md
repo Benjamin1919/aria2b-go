@@ -138,7 +138,7 @@ ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor --monitor-block
 监控参数包括：
 
 - `--monitor-interval`：扫描间隔（默认 5s）
-- `--monitor-markers`：用于报告的逗号分隔 peer ID 标记（默认 `XL,XF`）
+- `--monitor-markers`：用于报告的逗号分隔 peer ID 标记（默认 `XL,SD,XF,QN,BD`）
 - `--block-keywords`：可立即触发 IP 封禁的客户端关键词（默认 `XL,SD,XF,QN,BD`）
 - `--noprogress-keywords`：可进入无下载进度启发式判断的客户端关键词（默认 `XL,SD,XF,QN,BD,Unknown`）
 - `--monitor-min-upload`：允许封禁所需的估算上传量（默认 64 MiB）
