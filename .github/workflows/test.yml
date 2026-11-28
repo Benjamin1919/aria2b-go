@@ -23,6 +23,8 @@ jobs:
           cache: true
       - name: Check CLI options documentation
         run: bash scripts/check-options-doc.sh
+      - name: Test release archive checker
+        run: bash scripts/test-release-archive.sh
       - name: Test
         run: go test -timeout 2m ./...
       - name: Race detector
