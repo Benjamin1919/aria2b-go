@@ -101,6 +101,7 @@ func TestTrackerRetriesAfterBlockFailure(t *testing.T) {
 func TestTrackerReblocksPeerAfterSuccessfulBlockExpires(t *testing.T) {
 	policy := Policy{
 		ClientMarkers: []string{},
+		NoProgressKeywords: []string{"AB"},
 		MinEstimatedUpload: 100,
 		MinUploadSpeed: 10,
 		NoDownloadSamples: 2,
