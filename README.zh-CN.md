@@ -149,7 +149,7 @@ ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor --monitor-block
 
 项目提供加固示例 systemd 服务：`deploy/aria2b-monitor.service`。安装方式及自动封禁所需权限请参阅英文 README 或完整选项文档。
 
-`--monitor-markers` 配置的 peer ID 标记仅用于报告，不能单独触发自动封禁。独立的 `--block-keywords` 列表（默认 `XL,SD,XF,QN,BD`）可使匹配的客户端名称立即具备封禁资格。`--noprogress-keywords` 列表（默认 `XL,SD,XF,QN,BD,Unknown`）用于持续上传/无下载启发式判断：估算上传量达到阈值、下载速度连续多个样本为零，且上传速度仍高于最低值。上传量由采样速度估算，并非精确计数。客户端名称和 peer ID 均由对端自报，可能被伪造；封禁 IP 也可能影响共享该地址的其他 peer。启用自动封禁前请先检查监控结果。
+`--monitor-markers` 配置的 peer ID 标记仅用于报告，不能单独触发自动封禁；该列表可以匹配原始 peer ID。独立的 `--block-keywords` 列表（默认 `XL,SD,XF,QN,BD`）匹配解码后的客户端名称，匹配成功后可立即使 peer 具备封禁资格。`--noprogress-keywords` 列表（默认 `XL,SD,XF,QN,BD,Unknown`）同样匹配解码后的客户端名称，用于持续上传/无下载启发式判断。无法识别格式的 peer ID 在这两套客户端名称规则中统一视为 `Unknown`，但监控结果仍保留原始 peer ID：估算上传量达到阈值、下载速度连续多个样本为零，且上传速度仍高于最低值。上传量由采样速度估算，并非精确计数。客户端名称和 peer ID 均由对端自报，可能被伪造；封禁 IP 也可能影响共享该地址的其他 peer。启用自动封禁前请先检查监控结果。
 
 ## 定时 IP 封禁管理
 

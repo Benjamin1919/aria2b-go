@@ -54,6 +54,47 @@ func TestTrackerDetectsSustainedUploadWithoutDownload(t *testing.T) {
 	}
 }
 
+func TestUnknownPeerIDDoesNotMatchBlockKeywords(t *testing.T) {
+	tracker := NewTracker(Policy{
+		BlockKeywords: []string{"XL"},
+		MinEstimatedUpload: 1,
+		MinUploadSpeed: 1,
+		NoDownloadSamples: 1,
+		StaleAfter: time.Minute,
+	})
+	peer := aria2rpc.Peer{
+		PeerID: "randomXLpeerid", IP: "192.0.2.80",
+	}
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, time.Now()); len(got) != 0 {
+		t.Fatalf("arbitrary bytes in an unknown peer ID must not trigger client-name blocking: %#v", got)
+	}
+}
+
+func TestUnknownPeerIDMatchesUnknownNoProgressPolicy(t *testing.T) {
+	tracker := NewTracker(Policy{
+		NoProgressKeywords: []string{"Unknown"},
+		MinEstimatedUpload: 100,
+		MinUploadSpeed: 10,
+		NoDownloadSamples: 2,
+		StaleAfter: time.Minute,
+	})
+	peer := aria2rpc.Peer{
+		PeerID: "arbitrary-peer-id", IP: "192.0.2.81",
+		UploadSpeed: "20", DownloadSpeed: "0",
+	}
+	now := time.Now()
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, now); len(got) != 0 {
+		t.Fatalf("unknown peer should not be block-eligible before thresholds: %#v", got)
+	}
+	got := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second))
+	if len(got) != 1 || got[0].Reason != "sustained-upload-without-download" || !got[0].BlockEligible {
+		t.Fatalf("unknown peer should match the explicit Unknown no-progress policy: %#v", got)
+	}
+	if got[0].Client != peer.PeerID {
+		t.Fatalf("finding should preserve the raw peer ID as client display, got %q", got[0].Client)
+	}
+}
+
 func TestClientNameUnknownPeerID(t *testing.T) {
 	if got := ClientName("plain-peer"); got != "plain-peer" {
 		t.Fatalf("ClientName() = %q", got)

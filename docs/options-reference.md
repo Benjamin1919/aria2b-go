@@ -107,7 +107,7 @@ sudo ./aria2b --unblock-ip 203.0.113.25
 - The generated table is named `inet aria2b`; blocked IPv4/IPv6 sets default to a 1-hour element timeout and are capped at 65,536 entries each. The CLI's manual and monitor block TTLs override the element timeout per entry.
 - The RPC endpoint defaults to localhost. Keep aria2 RPC bound to localhost or a trusted network; an HTTP RPC secret is not encrypted in transit.
 - Monitor upload is estimated from sampled upload speeds, not read from an exact per-peer byte counter. Peer IDs and client names are self-reported and can be spoofed.
-- Keyword/marker matching is case-insensitive substring matching. Empty entries in comma-separated lists are ignored.
+- Matching is case-insensitive substring matching. `--monitor-markers` can match the raw peer ID; `--block-keywords` and `--noprogress-keywords` match the decoded client name. Unknown peer ID formats are treated as `Unknown` for the latter two policies, so arbitrary bytes in an unrecognized peer ID cannot accidentally trigger a client-name rule. Findings still retain the raw peer ID. Empty entries in comma-separated lists are ignored.
 - The program has no daemon configuration file; a systemd service can pass options in `ExecStart=` and secrets through an environment file.
 
 See [host traffic-isolation validation](host-traffic-validation.md) before treating cgroup-based filtering as production-verified.
