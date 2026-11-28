@@ -50,6 +50,8 @@ func main() {
 		monitorMinUploadSpeed = flag.Uint64("monitor-min-upload-speed", 16<<10, "minimum peer upload speed in bytes/s")
 		monitorNoDownloadSamples = flag.Int("monitor-no-download-samples", 3, "consecutive zero-download samples required")
 		monitorMarkers = flag.String("monitor-markers", "XL,XF", "comma-separated peer ID client markers to report")
+		blockKeywords = flag.String("block-keywords", "XL,SD,XF,QN,BD", "comma-separated peer client keywords to block immediately (requires --monitor-block)")
+		noprogressKeywords = flag.String("noprogress-keywords", "XL,SD,XF,QN,BD,Unknown", "comma-separated peer client keywords eligible for no-progress blocking")
 	)
 	flag.Parse()
 
@@ -150,6 +152,8 @@ func main() {
 		policy.MinUploadSpeed = *monitorMinUploadSpeed
 		policy.NoDownloadSamples = *monitorNoDownloadSamples
 		policy.ClientMarkers = splitMarkers(*monitorMarkers)
+		policy.BlockKeywords = splitMarkers(*blockKeywords)
+		policy.NoProgressKeywords = splitMarkers(*noprogressKeywords)
 		if err := runMonitor(runCtx, rpcClient, monitor.NewTracker(policy), manager, *monitorBlock, *monitorTTL, *monitorInterval); err != nil {
 			fmt.Fprintln(os.Stderr, "aria2b:", err)
 			os.Exit(1)
