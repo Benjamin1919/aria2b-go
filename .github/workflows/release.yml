@@ -59,6 +59,7 @@ jobs:
         run: sudo bash scripts/test-systemd-nftset.sh
 
   build:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     name: Build linux/${{ matrix.arch }}
     needs: validate
     runs-on: ubuntu-latest
