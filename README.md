@@ -8,35 +8,50 @@ See **[CLI options reference](docs/options-reference.md)** for the complete opti
 
 ## Status
 
-The project is in pre-release hardening. Core functionality and automated
-Linux CI coverage are in place, including Go tests, race detection, static
-analysis, nftables kernel validation, and systemd `NFTSet=` lifecycle checks.
-A release is not considered ready until the target host has also passed the
-documented real-traffic isolation checks. See [Host traffic-isolation validation](docs/host-traffic-validation.md) for the staged test and rollback procedure. In particular, verify that aria2's
-IPv4 and IPv6 egress is matched and blocked as intended, that service restart
-updates the cgroup selector, and that unrelated host traffic remains unaffected.
+The first official release, **v0.1.0**, is available for Linux amd64 and
+arm64. The release includes the `aria2b` binary, documentation, an example
+systemd service, and SHA-256 checksums.
+
+The GitHub Actions release checks passed, including Go tests, race detection,
+static analysis, nftables kernel validation, cgroup v2 IPv4/IPv6 traffic
+isolation, unrelated-process connectivity, and systemd `NFTSet=` lifecycle
+validation. These tests run on GitHub-hosted Linux runners; they do not replace
+deployment-specific validation on your own host. Before enabling automatic
+blocking in production, follow the [Host traffic-isolation validation](docs/host-traffic-validation.md)
+checklist with a controlled endpoint and your actual aria2 systemd unit.
 
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
 
-## Releases
+## Download v0.1.0
 
-Tagged versions matching `v*` trigger the release workflow. It builds
-Linux amd64 and arm64 archives containing the binary, license, README, the
-`docs/` documentation (including the complete CLI options reference), and the
-example systemd service. Each archive has an adjacent `.sha256` file, and
-the release includes a combined `SHA256SUMS` file.
+Download the archive for your Linux architecture from the
+[**v0.1.0 release page**](https://github.com/Benjamin1919/aria2b-go/releases/tag/v0.1.0):
 
-For example, after the release is ready, create and push a version tag:
+- [Linux amd64](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/aria2b_0.1.0_linux_amd64.tar.gz)
+- [Linux arm64](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/aria2b_0.1.0_linux_arm64.tar.gz)
+
+Each archive has an adjacent `.sha256` checksum file. Verify the downloaded
+archive before extracting it:
 
 ```sh
-git tag -a v0.1.0 -m "aria2b-go v0.1.0"
-git push origin v0.1.0
+ARCH=amd64 # use arm64 on 64-bit ARM
+ASSET="aria2b_0.1.0_linux_${ARCH}.tar.gz"
+curl -fLO "https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/${ASSET}"
+curl -fLO "https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/${ASSET}.sha256"
+sha256sum --check "${ASSET}.sha256"
+tar -xzf "${ASSET}"
 ```
 
-Do not create a release tag until the release-candidate host checks and the
-pull request review are complete.
+The release also provides a combined `SHA256SUMS` file. Archives contain the
+binary, this README, the MIT license, the `docs/` documentation (including
+the English and Simplified Chinese CLI references and host-validation guide),
+and the example systemd service under `deploy/`.
+
+Future tags matching `v*` trigger the release workflow, which validates the
+tag, tests the source, builds Linux amd64 and arm64 archives, and publishes
+the checksums with the GitHub Release.
 
 ## Targeting modes
 

@@ -9,26 +9,47 @@ aria2b 的 Go 语言实现，面向 Linux，使用 nftables（不使用 iptables
 
 ## 项目状态
 
-项目目前处于发布前加固阶段。核心功能及自动化 Linux CI 覆盖已具备，包括 Go 测试、竞态检测、静态分析、nftables 内核验证和 systemd `NFTSet=` 生命周期检查。
+第一个正式版本 **v0.1.0** 已发布，支持 Linux amd64 和 arm64。发布包包含
+`aria2b` 二进制文件、文档、示例 systemd 服务以及 SHA-256 校验文件。
 
-正式发布前，目标主机还必须通过文档中说明的真实流量隔离检查。请确认 aria2 的 IPv4/IPv6 出站流量按预期匹配并阻断、服务重启后 cgroup 选择器能够更新，并且其他主机流量不受影响。
+GitHub Actions 发布检查已通过，包括 Go 测试、竞态检测、静态分析、
+nftables 内核验证、cgroup v2 IPv4/IPv6 流量隔离、无关进程连通性检查，
+以及 systemd `NFTSet=` 生命周期验证。这些测试运行在 GitHub 托管的 Linux
+Runner 上，不能替代你自己的部署主机验证。在生产环境启用自动封禁前，
+请使用受控测试端点和实际的 aria2 systemd unit，按照
+[主机流量隔离验证清单](docs/zh-CN/host-traffic-validation.md) 完成检查。
 
 ## 许可证
 
 本项目采用 [MIT 许可证](LICENSE)。
 
-## 发布
+## 下载 v0.1.0
 
-匹配 `v*` 的版本标签会触发发布工作流。工作流构建 Linux amd64 和 arm64 归档包，内容包括二进制文件、许可证、README、`docs/` 文档（含完整命令行选项参考）以及示例 systemd 服务文件。每个归档包附带一个 `.sha256` 文件，发布内容还会提供汇总的 `SHA256SUMS` 文件。
+请根据 Linux 主机架构，从
+[**v0.1.0 正式发布页面**](https://github.com/Benjamin1919/aria2b-go/releases/tag/v0.1.0)
+下载对应归档包：
 
-项目完成发布准备后，可创建并推送版本标签：
+- [Linux amd64（x86-64）](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/aria2b_0.1.0_linux_amd64.tar.gz)
+- [Linux arm64（64 位 ARM）](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/aria2b_0.1.0_linux_arm64.tar.gz)
+
+每个归档包都附带对应的 `.sha256` 校验文件。解压前请先验证文件：
 
 ```sh
-git tag -a v0.1.0 -m "aria2b-go v0.1.0"
-git push origin v0.1.0
+ARCH=amd64 # 64 位 ARM 主机请改为 arm64
+ASSET="aria2b_0.1.0_linux_${ARCH}.tar.gz"
+curl -fLO "https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/${ASSET}"
+curl -fLO "https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/${ASSET}.sha256"
+sha256sum --check "${ASSET}.sha256"
+tar -xzf "${ASSET}"
 ```
 
-完成候选版本的主机检查和 Pull Request 审核前，请勿创建发布标签。
+发布页面还提供汇总校验文件 `SHA256SUMS`。归档包内含二进制文件、
+英文 README（README.md）、MIT 许可证、`docs/` 文档（包括英文和简体中文命令行选项参考、
+主机流量验证指南），以及位于 `deploy/` 下的示例 systemd 服务。
+
+今后推送匹配 `v*` 的版本标签时，会触发发布工作流。工作流将验证标签、
+运行测试、构建 Linux amd64 和 arm64 归档包，并将校验文件一并发布到
+GitHub Release。
 
 ## 流量选择模式
 
