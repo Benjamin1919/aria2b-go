@@ -11,6 +11,8 @@ import (
 )
 
 type Policy struct {
+	BlockKeywords       []string
+	NoProgressKeywords []string
 	ClientMarkers       []string
 	MinEstimatedUpload  uint64
 	MinUploadSpeed     uint64
@@ -20,6 +22,8 @@ type Policy struct {
 
 func DefaultPolicy() Policy {
 	return Policy{
+		BlockKeywords:      []string{"XL", "SD", "XF", "QN", "BD"},
+		NoProgressKeywords: []string{"XL", "SD", "XF", "QN", "BD", "Unknown"},
 		ClientMarkers:      []string{"XL", "XF"},
 		MinEstimatedUpload: 64 << 20,
 		MinUploadSpeed:    16 << 10,
@@ -118,10 +122,15 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		client := ClientName(peer.PeerID)
 		reason := ""
 		blockEligible := false
-		if containsMarker(client, t.policy.ClientMarkers) {
+		if containsMarker(client, t.policy.BlockKeywords) {
+			reason = "block-keyword:" + client
+			blockEligible = true
+		}
+		if containsMarker(client, t.policy.ClientMarkers) && reason == "" {
 			reason = "client-marker:" + client
 		}
-		if state.estimatedUploaded >= t.policy.MinEstimatedUpload &&
+		noProgressClient := len(t.policy.NoProgressKeywords) == 0 || containsMarker(client, t.policy.NoProgressKeywords)
+		if noProgressClient && state.estimatedUploaded >= t.policy.MinEstimatedUpload &&
 			state.noDownloadCount >= t.policy.NoDownloadSamples {
 			reason = "sustained-upload-without-download"
 			blockEligible = true
