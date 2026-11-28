@@ -15,6 +15,12 @@ import (
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
 
+func TestDefaultMonitorMarkers(t *testing.T) {
+	if got, want := strings.Join(splitMarkers(defaultMonitorMarkers), ","), "XL,SD,XF,QN,BD"; got != want {
+		t.Fatalf("default monitor markers = %q, want %q", got, want)
+	}
+}
+
 func TestVersionString(t *testing.T) {
 	oldVersion, oldCommit, oldBuildDate := version, commit, buildDate
 	t.Cleanup(func() {

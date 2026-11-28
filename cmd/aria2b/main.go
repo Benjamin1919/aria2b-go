@@ -18,6 +18,8 @@ import (
 	"github.com/Benjamin1919/aria2b-go/internal/target"
 )
 
+const defaultMonitorMarkers = "XL,SD,XF,QN,BD"
+
 var (
 	version   = "dev"
 	commit    = "unknown"
@@ -49,7 +51,7 @@ func main() {
 		monitorMinUpload = flag.Uint64("monitor-min-upload", 64<<20, "estimated uploaded bytes required for block eligibility")
 		monitorMinUploadSpeed = flag.Uint64("monitor-min-upload-speed", 16<<10, "minimum peer upload speed in bytes/s")
 		monitorNoDownloadSamples = flag.Int("monitor-no-download-samples", 3, "consecutive zero-download samples required")
-		monitorMarkers = flag.String("monitor-markers", "XL,XF", "comma-separated peer ID client markers to report")
+		monitorMarkers = flag.String("monitor-markers", defaultMonitorMarkers, "comma-separated peer ID client markers to report")
 		blockKeywords = flag.String("block-keywords", "XL,SD,XF,QN,BD", "comma-separated peer client keywords to block immediately (requires --monitor-block)")
 		noprogressKeywords = flag.String("noprogress-keywords", "XL,SD,XF,QN,BD,Unknown", "comma-separated peer client keywords eligible for no-progress blocking")
 	)

@@ -35,7 +35,7 @@ Durations use Go duration syntax, such as `30s`, `5m`, or `24h`. Byte thresholds
 | `--monitor-min-upload` | `67108864` bytes (64 MiB) | Estimated upload amount a peer must reach before the no-progress heuristic can block it; must be greater than zero. |
 | `--monitor-min-upload-speed` | `16384` B/s (16 KiB/s) | Minimum observed upload speed for no-progress samples; must be greater than zero. |
 | `--monitor-no-download-samples` | `3` | Consecutive samples with zero download speed required by the no-progress heuristic; must be greater than zero. |
-| `--monitor-markers` | `XL,XF` | Comma-separated peer ID/client markers to report. Report-only; this list alone does not make a peer block-eligible. |
+| `--monitor-markers` | `XL,SD,XF,QN,BD` | Comma-separated peer ID/client markers to report. Report-only; this list alone does not make a peer block-eligible. |
 | `--block-keywords` | `XL,SD,XF,QN,BD` | Comma-separated client-name keywords that make a peer immediately block-eligible when `--monitor-block` is enabled. |
 | `--noprogress-keywords` | `XL,SD,XF,QN,BD,Unknown` | Comma-separated client-name keywords eligible for the sustained-upload/no-download heuristic. |
 
@@ -79,7 +79,7 @@ ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor --monitor-block --syst
   --monitor-min-upload 134217728 \
   --monitor-min-upload-speed 32768 \
   --monitor-no-download-samples 5 \
-  --monitor-markers XL,XF \
+  --monitor-markers XL,SD,XF,QN,BD \
   --block-keywords XL,SD,XF,QN,BD \
   --noprogress-keywords XL,SD,XF,QN,BD,Unknown
 ```

@@ -166,7 +166,7 @@ ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor --monitor-block
 The monitor supports tuning:
 
 - `--monitor-interval`: scan interval (default 5s)
-- `--monitor-markers`: comma-separated peer ID markers to report (default `XL,XF`)
+- `--monitor-markers`: comma-separated peer ID markers to report (default `XL,SD,XF,QN,BD`)
 - `--block-keywords`: comma-separated client keywords eligible for immediate IP blocking (default `XL,SD,XF,QN,BD`)
 - `--noprogress-keywords`: comma-separated client keywords eligible for the no-progress heuristic (default `XL,SD,XF,QN,BD,Unknown`)
 - `--monitor-min-upload`: estimated upload bytes required for block eligibility (default 64 MiB)
