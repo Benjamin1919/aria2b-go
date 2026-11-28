@@ -187,13 +187,17 @@ Change the aria2 unit name if your service differs. Automatic blocking requires
 the aria2 service to be active, cgroup v2, systemd v255 or later, and the
 nftables table to have been installed.
 
-Peer ID markers are reported for review but are not alone eligible for automatic
-blocking. Automatic blocking requires the sustained-upload heuristic: estimated
-uploaded data reaches the configured threshold, download speed stays zero for
-the configured number of samples, and upload speed remains above the configured
-minimum. Upload is estimated from sampled speed, not an exact byte counter.
-This heuristic can still produce false positives; inspect reports before
-enabling blocking. Blocking is by IP and may affect other peers sharing it.
+Peer ID markers configured with `--monitor-markers` are report-only and are
+not alone eligible for automatic blocking. The separate `--block-keywords`
+list (default `XL,SD,XF,QN,BD`) makes matching client names immediately
+block-eligible when `--monitor-block` is enabled. The
+`--noprogress-keywords` list (default `XL,SD,XF,QN,BD,Unknown`) gates the
+sustained-upload heuristic: estimated uploaded data reaches the configured
+threshold, download speed stays zero for the configured number of samples, and
+upload speed remains above the configured minimum. Upload is estimated from
+sampled speed, not an exact byte counter. Client names and peer IDs are
+self-reported and can be spoofed; IP blocking may affect other peers sharing
+the address. Review findings before enabling automatic blocking.
 
 ## Timed IP block management
 
