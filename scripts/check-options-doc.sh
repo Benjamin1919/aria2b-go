@@ -15,7 +15,7 @@ go run ./cmd/aria2b --help >"$tmp" 2>&1 || {
 }
 
 mapfile -t flags < <(
-  sed -nE 's/^[[:space:]]+-([a-z][a-z0-9-]*)[[:space:]].*/\1/p' "$tmp" |
+  sed -nE 's/^[[:space:]]+-([a-z][a-z0-9-]*)([[:space:]].*)?$/\1/p' "$tmp" |
     sort -u
 )
 
