@@ -28,7 +28,7 @@ for flag in "${flags[@]}"; do
 done
 
 mapfile -t documented < <(
-  sed -nE 's/^\\| `--([a-z][a-z0-9-]*)` \\|.*/\\1/p' docs/options-reference.md |
+  sed -nE 's/^\| `--([a-z][a-z0-9-]*)` \|.*/\1/p' docs/options-reference.md |
     sort -u
 )
 
