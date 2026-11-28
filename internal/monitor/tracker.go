@@ -120,16 +120,17 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		}
 
 		client := ClientName(peer.PeerID)
+		policyClient := policyClientName(peer.PeerID)
 		reason := ""
 		blockEligible := false
-		if containsMarker(client, t.policy.BlockKeywords) {
+		if containsMarker(policyClient, t.policy.BlockKeywords) {
 			reason = "block-keyword:" + client
 			blockEligible = true
 		}
 		if containsMarker(client, t.policy.ClientMarkers) && reason == "" {
 			reason = "client-marker:" + client
 		}
-		noProgressClient := containsMarker(client, t.policy.NoProgressKeywords)
+		noProgressClient := containsMarker(policyClient, t.policy.NoProgressKeywords)
 		if noProgressClient && state.estimatedUploaded >= t.policy.MinEstimatedUpload &&
 			state.noDownloadCount >= t.policy.NoDownloadSamples {
 			reason = "sustained-upload-without-download"
@@ -254,6 +255,19 @@ func containsMarker(client string, markers []string) bool {
 		}
 	}
 	return false
+}
+
+// policyClientName returns a decoded client name for policy decisions.
+// Unknown non-empty peer ID formats are treated as "Unknown", rather than
+// searching arbitrary peer ID payload bytes for client-name keywords.
+func policyClientName(peerID string) string {
+	if strings.TrimSpace(peerID) == "" {
+		return "Unknown"
+	}
+	if len(peerID) >= 8 && strings.HasPrefix(peerID, "-") && peerID[7] == '-' {
+		return ClientName(peerID)
+	}
+	return "Unknown"
 }
 
 // ClientName decodes the common Azureus-style peer ID prefix (-XX0000-).
