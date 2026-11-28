@@ -24,6 +24,7 @@ func TestTrackerReportsKnownMarkerOnce(t *testing.T) {
 func TestTrackerDetectsSustainedUploadWithoutDownload(t *testing.T) {
 	policy := Policy{
 		ClientMarkers: []string{"XL", "XF"},
+		NoProgressKeywords: []string{"AB"},
 		MinEstimatedUpload: 150,
 		MinUploadSpeed: 10,
 		NoDownloadSamples: 2,
@@ -49,6 +50,7 @@ func TestClientNameUnknownPeerID(t *testing.T) {
 func TestMarkerFindingDoesNotSuppressLaterBlockEvidence(t *testing.T) {
 	policy := Policy{
 		ClientMarkers: []string{"XL"},
+		NoProgressKeywords: []string{"XL"},
 		MinEstimatedUpload: 100,
 		MinUploadSpeed: 10,
 		NoDownloadSamples: 2,
@@ -70,6 +72,7 @@ func TestMarkerFindingDoesNotSuppressLaterBlockEvidence(t *testing.T) {
 func TestTrackerRetriesAfterBlockFailure(t *testing.T) {
 	policy := Policy{
 		ClientMarkers: []string{},
+		NoProgressKeywords: []string{"AB"},
 		MinEstimatedUpload: 100,
 		MinUploadSpeed: 10,
 		NoDownloadSamples: 2,
@@ -98,6 +101,7 @@ func TestTrackerRetriesAfterBlockFailure(t *testing.T) {
 func TestTrackerReblocksPeerAfterSuccessfulBlockExpires(t *testing.T) {
 	policy := Policy{
 		ClientMarkers: []string{},
+		NoProgressKeywords: []string{"AB"},
 		MinEstimatedUpload: 100,
 		MinUploadSpeed: 10,
 		NoDownloadSamples: 2,
@@ -287,5 +291,86 @@ func TestTrackerUploadEstimateUsesAdjacentRateAverage(t *testing.T) {
 func TestEstimatedBytesBetweenRatesKeepsConstantRateEstimate(t *testing.T) {
 	if got := estimatedBytesBetweenRates(20, 20, 5); got != 100 {
 		t.Fatalf("constant-rate estimate = %d, want 100", got)
+	}
+}
+
+
+func TestTrackerDoesNotEstimateAcrossInvalidUploadRate(t *testing.T) {
+	tracker := NewTracker(Policy{StaleAfter: time.Minute})
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.60", UploadSpeed: "100"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+
+	peer.UploadSpeed = "invalid"
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(10*time.Second))
+	state := tracker.peers[peerKey{gid: "gid", peerID: peer.PeerID, ip: peer.IP}]
+	if state == nil || state.estimatedUploaded != 0 {
+		t.Fatalf("invalid upload rate must not add estimated bytes, got %#v", state)
+	}
+
+	peer.UploadSpeed = "100"
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(20*time.Second))
+	if state.estimatedUploaded != 0 {
+		t.Fatalf("must not estimate across an invalid sample, got %d", state.estimatedUploaded)
+	}
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(30*time.Second))
+	if state.estimatedUploaded != 1000 {
+		t.Fatalf("valid adjacent samples should resume estimation, got %d", state.estimatedUploaded)
+	}
+}
+
+
+func TestBlockKeywordIsImmediatelyBlockEligible(t *testing.T) {
+	tracker := NewTracker(Policy{
+		BlockKeywords: []string{"XL"},
+		MinEstimatedUpload: ^uint64(0),
+		MinUploadSpeed: 1,
+		NoDownloadSamples: 10,
+		StaleAfter: time.Minute,
+	})
+	peer := aria2rpc.Peer{PeerID: "-XL0001-abcdefgh", IP: "192.0.2.70"}
+	got := tracker.Observe("gid", []aria2rpc.Peer{peer}, time.Now())
+	if len(got) != 1 || !got[0].BlockEligible || got[0].Reason != "block-keyword:XL (peer-id)" {
+		t.Fatalf("keyword peer should be immediately block eligible: %#v", got)
+	}
+}
+
+func TestNoProgressKeywordsRestrictHeuristic(t *testing.T) {
+	tracker := NewTracker(Policy{
+		NoProgressKeywords: []string{"XL"},
+		MinEstimatedUpload: 1,
+		MinUploadSpeed: 1,
+		NoDownloadSamples: 1,
+		StaleAfter: time.Minute,
+	})
+	peer := aria2rpc.Peer{PeerID: "-AB0001-abcdefgh", IP: "192.0.2.71", UploadSpeed: "100", DownloadSpeed: "0"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	got := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second))
+	if len(got) != 0 {
+		t.Fatalf("non-matching client should not trigger no-progress block: %#v", got)
+	}
+}
+
+
+func TestClientNameReturnsUnknownForEmptyPeerID(t *testing.T) {
+	if got := ClientName(""); got != "Unknown" {
+		t.Fatalf("ClientName(empty) = %q, want Unknown", got)
+	}
+}
+
+func TestEmptyNoProgressKeywordsDisableHeuristic(t *testing.T) {
+	tracker := NewTracker(Policy{
+		NoProgressKeywords: []string{},
+		MinEstimatedUpload: 1,
+		MinUploadSpeed: 1,
+		NoDownloadSamples: 1,
+		StaleAfter: time.Minute,
+	})
+	peer := aria2rpc.Peer{PeerID: "-XL0001-abcdefgh", IP: "192.0.2.72", UploadSpeed: "100", DownloadSpeed: "0"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second)); len(got) != 0 {
+		t.Fatalf("empty no-progress keyword list should disable that policy, got %#v", got)
 	}
 }

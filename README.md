@@ -1,12 +1,42 @@
 # aria2b-go
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 A Go implementation of aria2b for Linux, using nftables (no iptables).
+
+See **[CLI options reference](docs/options-reference.md)** for the complete option table, defaults, accepted formats, usage examples, and option compatibility rules.
 
 ## Status
 
-The project is under active development. It currently includes target preflight
-checks, nftables rule rendering, timed IP-set management, an aria2 JSON-RPC
-client, peer history tracking, and an opt-in monitor/block workflow.
+The project is in pre-release hardening. Core functionality and automated
+Linux CI coverage are in place, including Go tests, race detection, static
+analysis, nftables kernel validation, and systemd `NFTSet=` lifecycle checks.
+A release is not considered ready until the target host has also passed the
+documented real-traffic isolation checks. See [Host traffic-isolation validation](docs/host-traffic-validation.md) for the staged test and rollback procedure. In particular, verify that aria2's
+IPv4 and IPv6 egress is matched and blocked as intended, that service restart
+updates the cgroup selector, and that unrelated host traffic remains unaffected.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+## Releases
+
+Tagged versions matching `v*` trigger the release workflow. It builds
+Linux amd64 and arm64 archives containing the binary, license, README, the
+`docs/` documentation (including the complete CLI options reference), and the
+example systemd service. Each archive has an adjacent `.sha256` file, and
+the release includes a combined `SHA256SUMS` file.
+
+For example, after the release is ready, create and push a version tag:
+
+```sh
+git tag -a v0.1.0 -m "aria2b-go v0.1.0"
+git push origin v0.1.0
+```
+
+Do not create a release tag until the release-candidate host checks and the
+pull request review are complete.
 
 ## Targeting modes
 
@@ -20,7 +50,13 @@ The program never silently falls back from cgroup matching to UID matching.
 ```sh
 go build ./cmd/aria2b
 go test ./...
+./aria2b --version
 ```
+
+Release builds can inject the version, commit, and build timestamp through
+Go linker flags for the `main.version`, `main.commit`, and
+`main.buildDate` variables. Unreleased development builds report
+`dev` and `unknown` metadata.
 
 ## Preflight
 
@@ -28,8 +64,8 @@ go test ./...
 sudo ./aria2b --check --systemd-unit aria2.service
 ```
 
-This checks cgroup v2 and the systemd unit's cgroup path without modifying the
-host.
+This checks cgroup v2, systemd v255 or later (required for `NFTSet=`), and
+the systemd unit's cgroup path without modifying the host.
 
 ## nftables configuration
 
@@ -99,8 +135,12 @@ directly to the public internet.
 Start monitoring (JSON Lines output, no blocking):
 
 ```sh
-ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor
+ARIA2_RPC_SECRET='your-secret' ./aria2b --monitor
 ```
+
+Read-only monitoring uses only aria2 JSON-RPC. It does not require root,
+nftables, cgroup v2, or an active systemd unit. Automatic blocking additionally
+requires the configured traffic target and an installed nftables table.
 
 To enable automatic timed blocking:
 
@@ -112,6 +152,8 @@ The monitor supports tuning:
 
 - `--monitor-interval`: scan interval (default 5s)
 - `--monitor-markers`: comma-separated peer ID markers to report (default `XL,XF`)
+- `--block-keywords`: comma-separated client keywords eligible for immediate IP blocking (default `XL,SD,XF,QN,BD`)
+- `--noprogress-keywords`: comma-separated client keywords eligible for the no-progress heuristic (default `XL,SD,XF,QN,BD,Unknown`)
 - `--monitor-min-upload`: estimated upload bytes required for block eligibility (default 64 MiB)
 - `--monitor-min-upload-speed`: minimum peer upload speed (default 16 KiB/s)
 - `--monitor-no-download-samples`: consecutive zero-download samples (default 3)
@@ -121,27 +163,46 @@ An example hardened systemd unit is provided at `deploy/aria2b-monitor.service`.
 Install it after placing the binary at `/usr/local/bin/aria2b`:
 
 ```sh
+sudo useradd --system --no-create-home --shell /usr/sbin/nologin aria2b
 sudo install -Dm644 deploy/aria2b-monitor.service /etc/systemd/system/aria2b-monitor.service
-sudo install -d -m 700 /etc/aria2b
+sudo install -d -o root -g aria2b -m 750 /etc/aria2b
+sudo install -o root -g aria2b -m 640 /dev/null /etc/aria2b/aria2b.env
 sudoedit /etc/aria2b/aria2b.env
-sudo chmod 600 /etc/aria2b/aria2b.env
 sudo systemctl daemon-reload
 sudo systemctl enable --now aria2b-monitor
 ```
 
-Put `ARIA2_RPC_SECRET=your-secret` in the environment file. The example unit
-only monitors; it does not automatically block. To enable blocking, add a
-systemd override that clears `ExecStart` and sets it to
-`/usr/local/bin/aria2b --monitor --monitor-block --systemd-unit aria2.service`.
-Change the unit name if your aria2 service differs.
+Put `ARIA2_RPC_SECRET=your-secret` in the environment file. The default unit
+runs as the dedicated unprivileged `aria2b` account and only monitors; it does
+not need cgroup access or network-administration capabilities. To enable
+automatic blocking, create a systemd override with `sudo systemctl edit
+aria2b-monitor`:
 
-Peer ID markers are reported for review but are not alone eligible for automatic
-blocking. Automatic blocking requires the sustained-upload heuristic: estimated
-uploaded data reaches the configured threshold, download speed stays zero for
-the configured number of samples, and upload speed remains above the configured
-minimum. Upload is estimated from sampled speed, not an exact byte counter.
-This heuristic can still produce false positives; inspect reports before
-enabling blocking. Blocking is by IP and may affect other peers sharing it.
+```ini
+[Service]
+User=root
+Group=root
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+ExecStart=
+ExecStart=/usr/local/bin/aria2b --monitor --monitor-block --systemd-unit aria2.service
+```
+
+Change the aria2 unit name if your service differs. Automatic blocking requires
+the aria2 service to be active, cgroup v2, systemd v255 or later, and the
+nftables table to have been installed.
+
+Peer ID markers configured with `--monitor-markers` are report-only and are
+not alone eligible for automatic blocking. The separate `--block-keywords`
+list (default `XL,SD,XF,QN,BD`) makes matching client names immediately
+block-eligible when `--monitor-block` is enabled. The
+`--noprogress-keywords` list (default `XL,SD,XF,QN,BD,Unknown`) gates the
+sustained-upload heuristic: estimated uploaded data reaches the configured
+threshold, download speed stays zero for the configured number of samples, and
+upload speed remains above the configured minimum. Upload is estimated from
+sampled speed, not an exact byte counter. Client names and peer IDs are
+self-reported and can be spoofed; IP blocking may affect other peers sharing
+the address. Review findings before enabling automatic blocking.
 
 ## Timed IP block management
 

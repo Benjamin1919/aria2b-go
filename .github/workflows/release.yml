@@ -1,0 +1,145 @@
+name: Release
+
+on:
+  pull_request:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate release commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Test release tag validator
+        run: bash scripts/test-release-tag.sh
+      - name: Validate release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: bash scripts/validate-release-tag.sh "$TAG"
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: true
+      - name: Check CLI options documentation
+        run: bash scripts/check-options-doc.sh
+      - name: Test release archive checker
+        run: bash scripts/test-release-archive.sh
+      - name: Test
+        run: go test -timeout 2m ./...
+      - name: Race detector
+        run: go test -race -timeout 3m ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Install nftables
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables
+      - name: Validate nftables rules against the kernel
+        env:
+          ARIA2B_NFT_INTEGRATION: "1"
+        run: go test -v -timeout 2m ./internal/nftables -run '^TestNFTKernelValidation$'
+      - name: Validate systemd NFTSet lifecycle
+        run: sudo bash scripts/test-systemd-nftset.sh
+
+  build:
+    name: Build linux/${{ matrix.arch }}
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+          - arch: arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: true
+      - name: Build binary and checksums
+        env:
+          GOARCH: ${{ matrix.arch }}
+          VERSION: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -Eeuo pipefail
+          BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          mkdir -p dist
+          CGO_ENABLED=0 GOOS=linux GOARCH="$GOARCH" go build \
+            -trimpath \
+            -ldflags "-s -w -X main.version=$VERSION -X main.commit=$COMMIT -X main.buildDate=$BUILD_DATE" \
+            -o dist/aria2b ./cmd/aria2b
+          echo "Uncompressed binary size: $(stat -c %s dist/aria2b) bytes"
+          if [[ "$GOARCH" == "amd64" ]]; then
+            ./dist/aria2b --version
+          else
+            file dist/aria2b
+          fi
+          cp README.md LICENSE dist/
+          cp -R docs dist/
+          mkdir -p dist/deploy
+          cp deploy/aria2b-monitor.service dist/deploy/
+          archive_version="${VERSION#v}"
+          archive_version="${archive_version//\//-}"
+          archive="aria2b_${archive_version}_linux_${GOARCH}.tar.gz"
+          (
+            cd dist
+            tar -czf "$archive" aria2b README.md LICENSE docs deploy
+            sha256sum "$archive" > "$archive.sha256"
+            bash ../scripts/check-release-archive.sh "$archive"
+          )
+      - name: Upload release assets
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: |
+            dist/*.tar.gz
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    permissions:
+      contents: write
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-linux-*
+          path: dist
+          merge-multiple: true
+      - name: Generate combined checksums
+        run: |
+          set -Eeuo pipefail
+          cd dist
+          sha256sum *.tar.gz > SHA256SUMS
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -Eeuo pipefail
+          gh release create "$TAG" dist/* \
+            --repo "${{ github.repository }}" \
+            --title "aria2b-go $TAG" \
+            --generate-notes

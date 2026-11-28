@@ -11,6 +11,8 @@ import (
 )
 
 type Policy struct {
+	BlockKeywords       []string
+	NoProgressKeywords []string
 	ClientMarkers       []string
 	MinEstimatedUpload  uint64
 	MinUploadSpeed     uint64
@@ -20,6 +22,8 @@ type Policy struct {
 
 func DefaultPolicy() Policy {
 	return Policy{
+		BlockKeywords:      []string{"XL", "SD", "XF", "QN", "BD"},
+		NoProgressKeywords: []string{"XL", "SD", "XF", "QN", "BD", "Unknown"},
 		ClientMarkers:      []string{"XL", "XF"},
 		MinEstimatedUpload: 64 << 20,
 		MinUploadSpeed:    16 << 10,
@@ -42,6 +46,7 @@ type Finding struct {
 type peerState struct {
 	lastSeen          time.Time
 	lastUploadSpeed   uint64
+	lastUploadValid   bool
 	lastSample        time.Time
 	estimatedUploaded uint64
 	noDownloadCount   int
@@ -98,11 +103,12 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		}
 		upload, uploadValid := parseRate(peer.UploadSpeed)
 		download, downloadValid := parseRate(peer.DownloadSpeed)
-		if !state.lastSample.IsZero() && now.After(state.lastSample) {
+		if uploadValid && state.lastUploadValid && !state.lastSample.IsZero() && now.After(state.lastSample) {
 			elapsed := now.Sub(state.lastSample).Seconds()
 			state.estimatedUploaded = saturatingAdd(state.estimatedUploaded, estimatedBytesBetweenRates(state.lastUploadSpeed, upload, elapsed))
 		}
 		state.lastUploadSpeed = upload
+		state.lastUploadValid = uploadValid
 		state.lastSample = now
 		state.lastSeen = now
 		if uploadValid && downloadValid && download == 0 && upload >= t.policy.MinUploadSpeed {
@@ -116,10 +122,15 @@ func (t *Tracker) Observe(gid string, peers []aria2rpc.Peer, now time.Time) []Fi
 		client := ClientName(peer.PeerID)
 		reason := ""
 		blockEligible := false
-		if containsMarker(client, t.policy.ClientMarkers) {
+		if containsMarker(client, t.policy.BlockKeywords) {
+			reason = "block-keyword:" + client
+			blockEligible = true
+		}
+		if containsMarker(client, t.policy.ClientMarkers) && reason == "" {
 			reason = "client-marker:" + client
 		}
-		if state.estimatedUploaded >= t.policy.MinEstimatedUpload &&
+		noProgressClient := containsMarker(client, t.policy.NoProgressKeywords)
+		if noProgressClient && state.estimatedUploaded >= t.policy.MinEstimatedUpload &&
 			state.noDownloadCount >= t.policy.NoDownloadSamples {
 			reason = "sustained-upload-without-download"
 			blockEligible = true
@@ -249,6 +260,9 @@ func containsMarker(client string, markers []string) bool {
 // Unknown formats are returned as their raw peer ID so policy matching stays
 // explicit and does not invent a client identity.
 func ClientName(peerID string) string {
+	if strings.TrimSpace(peerID) == "" {
+		return "Unknown"
+	}
 	if len(peerID) >= 8 && strings.HasPrefix(peerID, "-") && peerID[7] == '-' {
 		return fmt.Sprintf("%s (peer-id)", strings.TrimSpace(peerID[1:3]))
 	}

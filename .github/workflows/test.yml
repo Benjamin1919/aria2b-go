@@ -12,6 +12,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -20,6 +21,10 @@ jobs:
         with:
           go-version: "1.27.x"
           cache: true
+      - name: Check CLI options documentation
+        run: bash scripts/check-options-doc.sh
+      - name: Test release archive checker
+        run: bash scripts/test-release-archive.sh
       - name: Test
         run: go test -timeout 2m ./...
       - name: Race detector
@@ -30,3 +35,49 @@ jobs:
         run: GOOS=linux GOARCH=amd64 go build -o /tmp/aria2b-linux-amd64 ./cmd/aria2b
       - name: Cross-build arm64
         run: GOOS=linux GOARCH=arm64 go build -o /tmp/aria2b-linux-arm64 ./cmd/aria2b
+
+  nftables-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.x"
+          cache: true
+      - name: Install nftables
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables
+      - name: Validate generated rules against the kernel
+        env:
+          ARIA2B_NFT_INTEGRATION: "1"
+        run: go test -v -timeout 2m ./internal/nftables -run '^TestNFTKernelValidation$'
+
+  systemd-nftset-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install nftables
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables
+      - name: Verify systemd NFTSet lifecycle
+        run: sudo bash scripts/test-systemd-nftset.sh
+
+  cgroup-traffic-isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Install nftables and curl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables curl
+      - name: Verify real IPv4/IPv6 cgroup traffic isolation
+        run: sudo bash scripts/test-cgroup-traffic-isolation.sh
