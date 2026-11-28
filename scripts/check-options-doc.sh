@@ -21,15 +21,14 @@ mapfile -t flags < <(
 
 for flag in "${flags[@]}"; do
   [[ "$flag" == "h" || "$flag" == "help" ]] && continue
-  if ! grep -Fq "\`--${flag}\`" docs/options-reference.md; then
+  if ! grep -Fq "| `--${flag}` |" docs/options-reference.md; then
     echo "FAIL: CLI flag --${flag} is missing from docs/options-reference.md" >&2
     exit 1
   fi
 done
 
 mapfile -t documented < <(
-  grep -oE '`--[a-z][a-z0-9-]*`' docs/options-reference.md |
-    sed -E 's/^`--([a-z][a-z0-9-]*)`$/\1/' |
+  sed -nE 's/^\\| `--([a-z][a-z0-9-]*)` \\|.*/\\1/p' docs/options-reference.md |
     sort -u
 )
 
