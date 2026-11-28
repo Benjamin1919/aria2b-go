@@ -31,6 +31,8 @@ jobs:
           cache: true
       - name: Check CLI options documentation
         run: bash scripts/check-options-doc.sh
+      - name: Test release archive checker
+        run: bash scripts/test-release-archive.sh
       - name: Test
         run: go test -timeout 2m ./...
       - name: Race detector
@@ -99,6 +101,7 @@ jobs:
             cd dist
             tar -czf "$archive" aria2b README.md LICENSE docs deploy
             sha256sum "$archive" > "$archive.sha256"
+            bash ../scripts/check-release-archive.sh "$archive"
           )
       - name: Upload release assets
         uses: actions/upload-artifact@v7
