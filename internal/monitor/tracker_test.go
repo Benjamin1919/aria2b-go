@@ -347,3 +347,26 @@ func TestNoProgressKeywordsRestrictHeuristic(t *testing.T) {
 		t.Fatalf("non-matching client should not trigger no-progress block: %#v", got)
 	}
 }
+
+
+func TestClientNameReturnsUnknownForEmptyPeerID(t *testing.T) {
+	if got := ClientName(""); got != "Unknown" {
+		t.Fatalf("ClientName(empty) = %q, want Unknown", got)
+	}
+}
+
+func TestEmptyNoProgressKeywordsDisableHeuristic(t *testing.T) {
+	tracker := NewTracker(Policy{
+		NoProgressKeywords: []string{},
+		MinEstimatedUpload: 1,
+		MinUploadSpeed: 1,
+		NoDownloadSamples: 1,
+		StaleAfter: time.Minute,
+	})
+	peer := aria2rpc.Peer{PeerID: "-XL0001-abcdefgh", IP: "192.0.2.72", UploadSpeed: "100", DownloadSpeed: "0"}
+	now := time.Now()
+	tracker.Observe("gid", []aria2rpc.Peer{peer}, now)
+	if got := tracker.Observe("gid", []aria2rpc.Peer{peer}, now.Add(5*time.Second)); len(got) != 0 {
+		t.Fatalf("empty no-progress keyword list should disable that policy, got %#v", got)
+	}
+}
