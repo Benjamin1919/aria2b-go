@@ -62,16 +62,23 @@ func validateCgroupPath(cg string) error {
 	return nil
 }
 
-func resolveCgroupV2(ctx context.Context, unit string) (Info, error) {
+func validateSystemdUnitName(unit string) (string, error) {
 	unit = strings.TrimSpace(unit)
 	if unit == "" {
-		return Info{}, errors.New("cgroupv2 mode requires a systemd unit name")
+		return "", errors.New("cgroupv2 mode requires a systemd unit name")
 	}
 	// systemctl accepts options as positional arguments in some command
-	// contexts. Keep a user-supplied unit name from being parsed as an option,
-	// and reject whitespace that would almost certainly indicate a typo.
+	// contexts. Reject option-like names and whitespace typos before exec.
 	if strings.HasPrefix(unit, "-") || strings.ContainsAny(unit, " \\t\\r\\n") {
-		return Info{}, fmt.Errorf("invalid systemd unit name %q", unit)
+		return "", fmt.Errorf("invalid systemd unit name %q", unit)
+	}
+	return unit, nil
+}
+
+func resolveCgroupV2(ctx context.Context, unit string) (Info, error) {
+	unit, err := validateSystemdUnitName(unit)
+	if err != nil {
+		return Info{}, err
 	}
 
 	// A unified cgroup v2 hierarchy exposes cgroup.controllers at its mount root.
