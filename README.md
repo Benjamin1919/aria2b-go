@@ -8,9 +8,10 @@ See **[CLI options reference](docs/options-reference.md)** for the complete opti
 
 ## Status
 
-The first official release, **v0.1.0**, is available for Linux amd64 and
-arm64. The release includes the `aria2b` binary, documentation, an example
-systemd service, and SHA-256 checksums.
+The latest release, **v0.2.0**, is available for Linux amd64 and arm64. It
+includes the `aria2b` binary, documentation, an example systemd service, and
+SHA-256 checksums. This release also fixes policy matching for unrecognized
+peer ID formats and expands the default report-only peer markers.
 
 The GitHub Actions release checks passed, including Go tests, race detection,
 static analysis, nftables kernel validation, cgroup v2 IPv4/IPv6 traffic
@@ -24,20 +25,20 @@ checklist with a controlled endpoint and your actual aria2 systemd unit.
 
 This project is licensed under the [MIT License](LICENSE).
 
-## Download v0.1.0
+## Download v0.2.0
 
 Download the archive for your Linux architecture from the
-[**v0.1.0 release page**](https://github.com/Benjamin1919/aria2b-go/releases/tag/v0.1.0):
+[**v0.2.0 release page**](https://github.com/Benjamin1919/aria2b-go/releases/tag/v0.2.0):
 
-- [Linux amd64](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/aria2b_0.1.0_linux_amd64.tar.gz)
-- [Linux arm64](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/aria2b_0.1.0_linux_arm64.tar.gz)
+- [Linux amd64](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.2.0/aria2b_0.2.0_linux_amd64.tar.gz)
+- [Linux arm64](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.2.0/aria2b_0.2.0_linux_arm64.tar.gz)
 
 Each archive has an adjacent `.sha256` checksum file. Verify the downloaded
 archive before extracting it:
 
 ```sh
 ARCH=amd64 # use arm64 on 64-bit ARM
-ASSET="aria2b_0.1.0_linux_${ARCH}.tar.gz"
+ASSET="aria2b_0.2.0_linux_${ARCH}.tar.gz"
 curl -fLO "https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/${ASSET}"
 curl -fLO "https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/${ASSET}.sha256"
 sha256sum --check "${ASSET}.sha256"
@@ -49,9 +50,10 @@ binary, this README, the MIT license, the `docs/` documentation (including
 the English and Simplified Chinese CLI references and host-validation guide),
 and the example systemd service under `deploy/`.
 
-Future tags matching `v*` trigger the release workflow, which validates the
-tag, tests the source, builds Linux amd64 and arm64 archives, and publishes
-the checksums with the GitHub Release.
+Tags matching `v*` trigger the release workflow, which validates the tag,
+tests the source, builds Linux amd64 and arm64 archives, and publishes the
+checksums with the GitHub Release. The workflow can also be manually dispatched
+to rebuild and repair an existing release tag without moving that tag.
 
 ## Targeting modes
 
