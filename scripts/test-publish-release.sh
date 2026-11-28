@@ -95,8 +95,7 @@ bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"
 rm "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256"
 bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"
 [[ "$(grep -c '^upload$' "$MOCK_LOG")" -eq 1 ]]
-[[ "$(cat "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz")" == "different archive" ]]
-[[ ! -f "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256" ]]
+cmp "$tmp/dist/aria2b_0.2.0_linux_amd64.tar.gz.sha256" "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256"
 
 # A draft release is populated and only then published.
 rm -rf "$MOCK_REMOTE"
@@ -120,6 +119,7 @@ if bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"; then
 fi
 [[ -f "$MOCK_REMOTE/.draft" ]]
 [[ "$(grep -c '^publish$' "$MOCK_LOG" || true)" -eq 0 ]]
-cmp "$tmp/dist/aria2b_0.2.0_linux_amd64.tar.gz.sha256" "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256"
+[[ "$(cat "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz")" == "different archive" ]]
+[[ ! -f "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256" ]]
 
 echo "PASS: release publisher creates, resumes, publishes complete drafts, and rejects mismatched assets."
