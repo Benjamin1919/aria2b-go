@@ -6,6 +6,7 @@ aria2b 的 Go 语言实现，面向 Linux，使用 nftables（不使用 iptables
 
 - [命令行选项参考](docs/zh-CN/options-reference.md)：完整选项、默认值、格式、示例及选项兼容规则。
 - [主机流量隔离验证](docs/zh-CN/host-traffic-validation.md)：分阶段测试与回滚流程。
+- [更新日志](CHANGELOG.zh-CN.md)：查看各版本变更。
 
 ## 项目状态
 
