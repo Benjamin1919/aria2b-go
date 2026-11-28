@@ -21,7 +21,7 @@ mapfile -t flags < <(
 
 for flag in "${flags[@]}"; do
   [[ "$flag" == "h" || "$flag" == "help" ]] && continue
-  if ! grep -Fq "| `--${flag}` |" docs/options-reference.md; then
+  if ! grep -Fq '| `--'"${flag}"'` |' docs/options-reference.md; then
     echo "FAIL: CLI flag --${flag} is missing from docs/options-reference.md" >&2
     exit 1
   fi
