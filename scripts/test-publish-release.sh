@@ -95,7 +95,8 @@ bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"
 rm "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256"
 bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"
 [[ "$(grep -c '^upload$' "$MOCK_LOG")" -eq 1 ]]
-cmp "$tmp/dist/aria2b_0.2.0_linux_amd64.tar.gz.sha256" "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256"
+[[ "$(cat "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz")" == "different archive" ]]
+[[ ! -f "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256" ]]
 
 # A draft release is populated and only then published.
 rm -rf "$MOCK_REMOTE"
