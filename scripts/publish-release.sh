@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Publish release assets safely and allow interrupted uploads to be resumed.
+# Existing draft releases are completed and published only after every asset
+# has been verified; mismatched assets are never overwritten.
 set -Eeuo pipefail
 
 if [[ $# -ne 3 ]]; then
@@ -47,8 +49,9 @@ if ! release_json="$(view_release 2>/dev/null)"; then
   fi
 fi
 
-if [[ "$(jq -r '.isDraft' <<<"$release_json")" != "false" ]]; then
-  echo "FAIL: release $tag is a draft; refusing to upload assets to an unpublished draft." >&2
+is_draft="$(jq -r '.isDraft' <<<"$release_json")"
+if [[ "$is_draft" != "true" && "$is_draft" != "false" ]]; then
+  echo "FAIL: release $tag returned an invalid draft status." >&2
   exit 1
 fi
 
@@ -74,5 +77,18 @@ for asset in "${assets[@]}"; do
     echo "Uploaded missing asset: $name"
   fi
 done
+
+if [[ "$is_draft" == "true" ]]; then
+  echo "All release assets verified; publishing draft release $tag."
+  gh release edit "$tag" --repo "$repo" --draft=false
+  release_json="$(view_release)" || {
+    echo "FAIL: draft release was edited but could not be read back." >&2
+    exit 1
+  }
+  if [[ "$(jq -r '.isDraft' <<<"$release_json")" != "false" ]]; then
+    echo "FAIL: release $tag is still a draft after the publish request." >&2
+    exit 1
+  fi
+fi
 
 echo "PASS: release $tag has all expected assets; existing files were not overwritten."

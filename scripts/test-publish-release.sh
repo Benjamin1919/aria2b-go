@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test safe release creation, retry, missing-asset upload, and mismatch rejection.
+# Test safe release creation, retry, draft completion, and mismatch rejection.
 set -Eeuo pipefail
 
 tmp="$(mktemp -d)"
@@ -16,8 +16,10 @@ set -Eeuo pipefail
 case "$1 $2" in
   "release view")
     [[ -d "$MOCK_REMOTE" ]] || exit 1
-    names_json="$(find "$MOCK_REMOTE" -maxdepth 1 -type f -printf '%f\n' | jq -R . | jq -s .)"
-    jq -n --argjson names "$names_json" '{isDraft:false,assets:[$names[] | {name:.}]}'
+    names_json="$(find "$MOCK_REMOTE" -maxdepth 1 -type f ! -name '.draft' -printf '%f\n' | jq -R . | jq -s .)"
+    is_draft=false
+    [[ ! -f "$MOCK_REMOTE/.draft" ]] || is_draft=true
+    jq -n --argjson names "$names_json" --argjson draft "$is_draft" '{isDraft:$draft,assets:[$names[] | {name:.}]}'
     ;;
   "release create")
     shift 2
@@ -56,6 +58,19 @@ case "$1 $2" in
     echo upload >>"$MOCK_LOG"
     cp "$file" "$MOCK_REMOTE/"
     ;;
+  "release edit")
+    shift 2
+    tag="$1"
+    shift
+    [[ "$1" == "--repo" ]] && shift 2
+    [[ "$1" == "--draft=false" ]]
+    # Do not publish until the complete asset set is present.
+    [[ -f "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz" ]]
+    [[ -f "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256" ]]
+    [[ -f "$MOCK_REMOTE/SHA256SUMS" ]]
+    rm "$MOCK_REMOTE/.draft"
+    echo publish >>"$MOCK_LOG"
+    ;;
   *)
     echo "unexpected gh invocation: $*" >&2
     exit 2
@@ -68,26 +83,43 @@ printf 'archive bytes\n' >"$tmp/dist/aria2b_0.2.0_linux_amd64.tar.gz"
 printf 'archive checksum\n' >"$tmp/dist/aria2b_0.2.0_linux_amd64.tar.gz.sha256"
 printf 'combined checksums\n' >"$tmp/dist/SHA256SUMS"
 
+# A new release is created with all assets; rerunning is idempotent.
+bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"
+[[ "$(grep -c '^create$' "$MOCK_LOG")" -eq 1 ]]
+[[ "$(grep -c '^upload$' "$MOCK_LOG" || true)" -eq 0 ]]
 bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"
 [[ "$(grep -c '^create$' "$MOCK_LOG")" -eq 1 ]]
 [[ "$(grep -c '^upload$' "$MOCK_LOG" || true)" -eq 0 ]]
 
-# A complete identical rerun must not create or upload anything.
-bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"
-[[ "$(grep -c '^create$' "$MOCK_LOG")" -eq 1 ]]
-[[ "$(grep -c '^upload$' "$MOCK_LOG" || true)" -eq 0 ]]
-
-# A partially populated release is resumed by uploading only the missing file.
+# A partially populated published release is resumed with only the missing file.
 rm "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256"
 bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"
 [[ "$(grep -c '^upload$' "$MOCK_LOG")" -eq 1 ]]
 cmp "$tmp/dist/aria2b_0.2.0_linux_amd64.tar.gz.sha256" "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256"
 
-# Never overwrite a same-named asset whose contents differ.
-printf 'changed archive\n' >"$tmp/dist/aria2b_0.2.0_linux_amd64.tar.gz"
+# A draft release is populated and only then published.
+rm -rf "$MOCK_REMOTE"
+mkdir -p "$MOCK_REMOTE"
+touch "$MOCK_REMOTE/.draft"
+: >"$MOCK_LOG"
+bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"
+[[ ! -f "$MOCK_REMOTE/.draft" ]]
+[[ "$(grep -c '^upload$' "$MOCK_LOG")" -eq 3 ]]
+[[ "$(grep -c '^publish$' "$MOCK_LOG")" -eq 1 ]]
+
+# A mismatched draft asset must neither be overwritten nor published.
+rm -rf "$MOCK_REMOTE"
+mkdir -p "$MOCK_REMOTE"
+touch "$MOCK_REMOTE/.draft"
+printf 'different archive\n' >"$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz"
+: >"$MOCK_LOG"
 if bash scripts/publish-release.sh v0.2.0 example/aria2b-go "$tmp/dist"; then
   echo "FAIL: publisher accepted a mismatched existing asset" >&2
   exit 1
 fi
+[[ -f "$MOCK_REMOTE/.draft" ]]
+[[ "$(grep -c '^publish$' "$MOCK_LOG" || true)" -eq 0 ]]
+[[ "$(cat "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz")" == "different archive" ]]
+[[ ! -f "$MOCK_REMOTE/aria2b_0.2.0_linux_amd64.tar.gz.sha256" ]]
 
-echo "PASS: release publisher creates, resumes, and safely rejects mismatched assets."
+echo "PASS: release publisher creates, resumes, publishes complete drafts, and rejects mismatched assets."
