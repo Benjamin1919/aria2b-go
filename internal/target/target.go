@@ -69,7 +69,7 @@ func validateSystemdUnitName(unit string) (string, error) {
 	}
 	// systemctl accepts options as positional arguments in some command
 	// contexts. Reject option-like names and whitespace typos before exec.
-	if strings.HasPrefix(unit, "-") || strings.ContainsAny(unit, " \\t\\r\\n") {
+	if strings.HasPrefix(unit, "-") || len(strings.Fields(unit)) != 1 {
 		return "", fmt.Errorf("invalid systemd unit name %q", unit)
 	}
 	return unit, nil
