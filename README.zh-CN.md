@@ -10,8 +10,9 @@ aria2b 的 Go 语言实现，面向 Linux，使用 nftables（不使用 iptables
 
 ## 项目状态
 
-第一个正式版本 **v0.1.0** 已发布，支持 Linux amd64 和 arm64。发布包包含
+最新正式版本 **v0.2.0** 已发布，支持 Linux amd64 和 arm64。发布包包含
 `aria2b` 二进制文件、文档、示例 systemd 服务以及 SHA-256 校验文件。
+该版本还修复了无法识别 peer ID 格式时的策略匹配问题，并扩展了默认报告标记。
 
 GitHub Actions 发布检查已通过，包括 Go 测试、竞态检测、静态分析、
 nftables 内核验证、cgroup v2 IPv4/IPv6 流量隔离、无关进程连通性检查，
@@ -24,20 +25,20 @@ Runner 上，不能替代你自己的部署主机验证。在生产环境启用�
 
 本项目采用 [MIT 许可证](LICENSE)。
 
-## 下载 v0.1.0
+## 下载 v0.2.0
 
 请根据 Linux 主机架构，从
-[**v0.1.0 正式发布页面**](https://github.com/Benjamin1919/aria2b-go/releases/tag/v0.1.0)
+[**v0.2.0 正式发布页面**](https://github.com/Benjamin1919/aria2b-go/releases/tag/v0.2.0)
 下载对应归档包：
 
-- [Linux amd64（x86-64）](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/aria2b_0.1.0_linux_amd64.tar.gz)
-- [Linux arm64（64 位 ARM）](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/aria2b_0.1.0_linux_arm64.tar.gz)
+- [Linux amd64（x86-64）](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.2.0/aria2b_0.2.0_linux_amd64.tar.gz)
+- [Linux arm64（64 位 ARM）](https://github.com/Benjamin1919/aria2b-go/releases/download/v0.2.0/aria2b_0.2.0_linux_arm64.tar.gz)
 
 每个归档包都附带对应的 `.sha256` 校验文件。解压前请先验证文件：
 
 ```sh
 ARCH=amd64 # 64 位 ARM 主机请改为 arm64
-ASSET="aria2b_0.1.0_linux_${ARCH}.tar.gz"
+ASSET="aria2b_0.2.0_linux_${ARCH}.tar.gz"
 curl -fLO "https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/${ASSET}"
 curl -fLO "https://github.com/Benjamin1919/aria2b-go/releases/download/v0.1.0/${ASSET}.sha256"
 sha256sum --check "${ASSET}.sha256"
@@ -48,9 +49,10 @@ tar -xzf "${ASSET}"
 英文 README（README.md）、MIT 许可证、`docs/` 文档（包括英文和简体中文命令行选项参考、
 主机流量验证指南），以及位于 `deploy/` 下的示例 systemd 服务。
 
-今后推送匹配 `v*` 的版本标签时，会触发发布工作流。工作流将验证标签、
+推送匹配 `v*` 的版本标签时，会触发发布工作流。工作流将验证标签、
 运行测试、构建 Linux amd64 和 arm64 归档包，并将校验文件一并发布到
-GitHub Release。
+GitHub Release。也可以手动触发工作流，重新构建并修复已有版本的发布资源，
+而无需移动现有标签。
 
 ## 流量选择模式
 
