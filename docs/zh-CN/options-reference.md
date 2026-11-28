@@ -35,7 +35,7 @@ Go `flag` 解析器支持值参数使用 `--name value` 或 `--name=value`。布
 | `--monitor-min-upload` | `67108864` byte（64 MiB） | peer 达到该估算上传量后，才可由无进度启发式判断封禁；必须大于零。 |
 | `--monitor-min-upload-speed` | `16384` B/s（16 KiB/s） | 无进度样本要求的最低观测上传速度；必须大于零。 |
 | `--monitor-no-download-samples` | `3` | 无下载进度启发式所需的连续零下载速度样本数；必须大于零。 |
-| `--monitor-markers` | `XL,XF` | 以逗号分隔的 peer ID/客户端标记，用于报告。仅报告；该列表本身不会赋予封禁资格。 |
+| `--monitor-markers` | `XL,SD,XF,QN,BD` | 以逗号分隔的 peer ID/客户端标记，用于报告。仅报告；该列表本身不会赋予封禁资格。 |
 | `--block-keywords` | `XL,SD,XF,QN,BD` | 以逗号分隔的客户端名称关键词；启用 `--monitor-block` 时，匹配后可立即具备封禁资格。 |
 | `--noprogress-keywords` | `XL,SD,XF,QN,BD,Unknown` | 以逗号分隔的客户端名称关键词；匹配后可进入持续上传/无下载进度启发式判断。 |
 
@@ -79,7 +79,7 @@ ARIA2_RPC_SECRET='your-secret' sudo -E ./aria2b --monitor --monitor-block --syst
   --monitor-min-upload 134217728 \
   --monitor-min-upload-speed 32768 \
   --monitor-no-download-samples 5 \
-  --monitor-markers XL,XF \
+  --monitor-markers XL,SD,XF,QN,BD \
   --block-keywords XL,SD,XF,QN,BD \
   --noprogress-keywords XL,SD,XF,QN,BD,Unknown
 ```
