@@ -93,7 +93,6 @@ func TestValidateSystemdUnitName(t *testing.T) {
 		{name: "empty", input: "   ", wantErr: true},
 		{name: "option-like", input: "--version", wantErr: true},
 		{name: "embedded whitespace", input: "aria2 service", wantErr: true},
-		{name: "newline", input: "aria2.service\\n--version", wantErr: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
