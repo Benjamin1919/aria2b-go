@@ -92,7 +92,7 @@ func (e *countingNftExecutor) Run(_ context.Context, _ string, _ []byte) error {
 }
 
 func TestBlockFindingsDeduplicatesSameIPAcrossDownloads(t *testing.T) {
-	policy := monitor.Policy{MinEstimatedUpload: 100, MinUploadSpeed: 10, NoDownloadSamples: 2, StaleAfter: 2 * time.Hour}
+	policy := monitor.Policy{NoProgressKeywords: []string{"AB", "CD"}, MinEstimatedUpload: 100, MinUploadSpeed: 10, NoDownloadSamples: 2, StaleAfter: 2 * time.Hour}
 	tracker := monitor.NewTracker(policy)
 	peerA := aria2rpc.Peer{PeerID: "-AB0001-peerAAAA", IP: "192.0.2.30", UploadSpeed: "20", DownloadSpeed: "0"}
 	peerB := aria2rpc.Peer{PeerID: "-CD0001-peerBBBB", IP: "192.0.2.30", UploadSpeed: "20", DownloadSpeed: "0"}
