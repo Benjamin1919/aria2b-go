@@ -208,11 +208,14 @@ the aria2 service to be active, cgroup v2, systemd v255 or later, and the
 nftables table to have been installed.
 
 Peer ID markers configured with `--monitor-markers` are report-only and are
-not alone eligible for automatic blocking. The separate `--block-keywords`
-list (default `XL,SD,XF,QN,BD`) makes matching client names immediately
-block-eligible when `--monitor-block` is enabled. The
-`--noprogress-keywords` list (default `XL,SD,XF,QN,BD,Unknown`) gates the
-sustained-upload heuristic: estimated uploaded data reaches the configured
+not alone eligible for automatic blocking; this list can match the raw peer
+ID. The separate `--block-keywords` list (default `XL,SD,XF,QN,BD`) matches
+decoded client names and makes matching peers immediately block-eligible when
+`--monitor-block` is enabled. The `--noprogress-keywords` list (default
+`XL,SD,XF,QN,BD,Unknown`) also matches decoded client names and gates the
+sustained-upload heuristic. Unrecognized peer ID formats are classified as
+`Unknown` for these two client-name policies, while their raw peer IDs remain
+visible in findings: estimated uploaded data reaches the configured
 threshold, download speed stays zero for the configured number of samples, and
 upload speed remains above the configured minimum. Upload is estimated from
 sampled speed, not an exact byte counter. Client names and peer IDs are
