@@ -79,3 +79,31 @@ func TestSystemdMajorVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateSystemdUnitName(t *testing.T) {
+	cases := []struct {
+		name string
+		input string
+		want string
+		wantErr bool
+	}{
+		{name: "service", input: "aria2.service", want: "aria2.service"},
+		{name: "template instance", input: "aria2@downloads.service", want: "aria2@downloads.service"},
+		{name: "trim surrounding whitespace", input: " aria2.service ", want: "aria2.service"},
+		{name: "empty", input: "   ", wantErr: true},
+		{name: "option-like", input: "--version", wantErr: true},
+		{name: "embedded whitespace", input: "aria2 service", wantErr: true},
+		{name: "newline", input: "aria2.service\\n--version", wantErr: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := validateSystemdUnitName(tc.input)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("validateSystemdUnitName(%q) error = %v, wantErr %v", tc.input, err, tc.wantErr)
+			}
+			if err == nil && got != tc.want {
+				t.Fatalf("validateSystemdUnitName(%q) = %q, want %q", tc.input, got, tc.want)
+			}
+		})
+		}
+}
