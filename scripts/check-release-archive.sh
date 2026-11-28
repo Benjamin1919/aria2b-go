@@ -29,9 +29,14 @@ listing="$(tar -tzf "$archive")"
 required=(
   aria2b
   README.md
+  README.zh-CN.md
+  CHANGELOG.md
+  CHANGELOG.zh-CN.md
   LICENSE
   docs/options-reference.md
   docs/host-traffic-validation.md
+  docs/zh-CN/options-reference.md
+  docs/zh-CN/host-traffic-validation.md
   deploy/aria2b-monitor.service
 )
 for entry in "${required[@]}"; do
