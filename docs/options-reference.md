@@ -4,7 +4,7 @@ This page documents every command-line flag registered by `aria2b`. Defaults bel
 
 ## Syntax
 
-The Go `flag` parser accepts either `--name value` or `--name=value` for value-taking options. Boolean switches are enabled by writing the flag alone, for example `--monitor`; do not append `true`. Options are case-sensitive.
+The Go `flag` parser accepts either `--name value` or `--name=value` for value-taking options. Boolean flags accept `--name` (equivalent to true), `--name=true`, or `--name=false`; for example, `--monitor` enables monitoring. Options are case-sensitive.
 
 Durations use Go duration syntax, such as `30s`, `5m`, or `24h`. Byte thresholds are integer bytes (not MiB/KiB strings); speed thresholds are integer bytes per second. Comma-separated keyword lists are trimmed and matched case-insensitively as substrings.
 
